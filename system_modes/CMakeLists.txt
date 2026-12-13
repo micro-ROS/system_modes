@@ -35,14 +35,13 @@ add_library(mode SHARED
 target_include_directories(mode PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>)
-ament_target_dependencies(mode
-  "rclcpp"
-  "rcl_lifecycle"
-  "rclcpp_lifecycle"
-  "rosidl_typesupport_cpp"
-  "lifecycle_msgs"
-  "system_modes_msgs"
-)
+target_link_libraries(mode
+  rclcpp::rclcpp
+  rcl_lifecycle::rcl_lifecycle
+  rclcpp_lifecycle::rclcpp_lifecycle
+  rosidl_typesupport_cpp::rosidl_typesupport_cpp
+  ${lifecycle_msgs_TARGETS}
+  ${system_modes_msgs_TARGETS})
 
 # Causes the visibility macros to use dllexport rather than dllimport,
 # which is appropriate when building the dll but not consuming it.

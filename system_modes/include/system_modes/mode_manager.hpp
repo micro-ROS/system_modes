@@ -14,6 +14,11 @@
 // limitations under the License.
 #pragma once
 
+#include <map>
+#include <string>
+#include <memory>
+#include <utility>
+
 #include <rclcpp/rclcpp.hpp>
 #include <rclcpp/node.hpp>
 #include <rclcpp/publisher.hpp>
@@ -22,11 +27,6 @@
 #include <lifecycle_msgs/srv/get_state.hpp>
 #include <lifecycle_msgs/srv/get_available_states.hpp>
 #include <lifecycle_msgs/msg/transition_event.hpp>
-
-#include <map>
-#include <string>
-#include <memory>
-#include <utility>
 
 #include "system_modes/mode_handling.hpp"
 #include "system_modes/mode_inference.hpp"

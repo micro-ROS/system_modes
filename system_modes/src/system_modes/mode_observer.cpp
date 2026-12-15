@@ -14,14 +14,14 @@
 // limitations under the License.
 #include "system_modes/mode_observer.hpp"
 
-#include <lifecycle_msgs/msg/state.hpp>
-#include <lifecycle_msgs/msg/transition_event.hpp>
-
 #include <functional>
 #include <map>
 #include <string>
 #include <vector>
 #include <memory>
+
+#include <lifecycle_msgs/msg/state.hpp>
+#include <lifecycle_msgs/msg/transition_event.hpp>
 
 #include "system_modes_msgs/msg/mode_event.hpp"
 

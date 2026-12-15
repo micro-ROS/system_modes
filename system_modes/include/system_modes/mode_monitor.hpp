@@ -14,14 +14,14 @@
 // limitations under the License.
 #pragma once
 
-#include <rclcpp/rclcpp.hpp>
-#include <rclcpp/node.hpp>
-
 #include <map>
 #include <string>
 #include <memory>
 #include <vector>
 #include <utility>
+
+#include <rclcpp/rclcpp.hpp>
+#include <rclcpp/node.hpp>
 
 #include "system_modes/mode.hpp"
 #include "system_modes/mode_inference.hpp"

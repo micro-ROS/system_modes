@@ -15,16 +15,17 @@
 #pragma once
 
 #include <stdint.h>
-#include <shared_mutex>
-#include <rclcpp/parameter.hpp>
-#include <rclcpp/parameter_map.hpp>
 
+#include <shared_mutex>
 #include <map>
 #include <mutex>
 #include <string>
 #include <memory>
 #include <vector>
 #include <utility>
+
+#include <rclcpp/parameter.hpp>
+#include <rclcpp/parameter_map.hpp>
 
 #include "system_modes/mode.hpp"
 #include "system_modes/mode_handling.hpp"

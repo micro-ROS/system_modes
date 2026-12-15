@@ -12,15 +12,15 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
-#include <rclcpp/rclcpp.hpp>
-#include <lifecycle_msgs/msg/state.hpp>
-
 #include <gtest/gtest.h>
 
 #include <stdexcept>
 #include <string>
 #include <memory>
 #include <vector>
+
+#include <rclcpp/rclcpp.hpp>
+#include <lifecycle_msgs/msg/state.hpp>
 
 #include "system_modes/modefiles.h"
 #include "system_modes/mode_handling.hpp"

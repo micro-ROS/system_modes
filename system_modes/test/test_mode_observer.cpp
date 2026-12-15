@@ -12,12 +12,12 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
-#include <rclcpp/rclcpp.hpp>
-
 #include <gtest/gtest.h>
 
 #include <memory>
 #include <stdexcept>
+
+#include <rclcpp/rclcpp.hpp>
 
 #include "system_modes/modefiles.h"
 #include "system_modes/mode_observer.hpp"

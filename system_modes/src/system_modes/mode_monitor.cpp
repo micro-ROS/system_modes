@@ -14,14 +14,6 @@
 // limitations under the License.
 #include "system_modes/mode_monitor.hpp"
 
-#include <lifecycle_msgs/msg/state.hpp>
-#include <lifecycle_msgs/msg/transition.hpp>
-#include <lifecycle_msgs/msg/transition_event.hpp>
-#include <lifecycle_msgs/srv/change_state.hpp>
-#include <lifecycle_msgs/srv/get_state.hpp>
-
-#include <rclcpp/parameter_map.hpp>
-#include <rcl_interfaces/srv/list_parameters.hpp>
 #include <rcl_yaml_param_parser/parser.h>
 
 #include <string>
@@ -32,6 +24,15 @@
 #include <cstdio>
 #include <iostream>
 #include <iomanip>
+
+#include <lifecycle_msgs/msg/state.hpp>
+#include <lifecycle_msgs/msg/transition.hpp>
+#include <lifecycle_msgs/msg/transition_event.hpp>
+#include <lifecycle_msgs/srv/change_state.hpp>
+#include <lifecycle_msgs/srv/get_state.hpp>
+
+#include <rclcpp/parameter_map.hpp>
+#include <rcl_interfaces/srv/list_parameters.hpp>
 
 using std::cout;
 using std::endl;

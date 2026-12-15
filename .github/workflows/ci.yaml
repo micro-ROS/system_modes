@@ -1,4 +1,4 @@
-name: "CI: humble, jazzy, rolling"
+name: ROS 2 CI
 
 on:
   push:
@@ -11,6 +11,7 @@ on:
 
 jobs:
   build:
+    name: build (ubuntu, ${{ matrix.ros_distribution }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -20,17 +21,25 @@ jobs:
             os: "ubuntu-22.04"
           - ros_distribution: "jazzy"
             os: "ubuntu-24.04"
-          - ros_distribution: "rolling"
+          - ros_distribution: "kilted"
             os: "ubuntu-24.04"
+          - ros_distribution: "lyrical"
+            os: "ubuntu-26.04"
+          - ros_distribution: "rolling"
+            os: "ubuntu-26.04"
     steps:
-    - uses: actions/checkout@v3
-    - uses: ros-tooling/setup-ros@v0.7
+    - uses: actions/checkout@v7.0.1
+    - uses: ros-tooling/setup-ros@0.7.22
       with:
         required-ros-distributions: ${{ matrix.ros_distribution }}
-    - uses : ros-tooling/action-ros-ci@v0.3
+        # Rolling debs for Resolute are available from the testing repository.
+        use-ros2-testing: ${{ matrix.ros_distribution == 'rolling' }}
+    - uses: ros-tooling/action-ros-ci@0.4.8
       with:
-        package-name: "launch_system_modes system_modes system_modes_examples system_modes_msgs test_launch_system_modes "
+        package-name: "launch_system_modes system_modes system_modes_examples system_modes_msgs test_launch_system_modes"
         target-ros2-distro: ${{ matrix.ros_distribution }}
+        # rosdep has no rule for osrf_pycommon on Resolute.
+        rosdep-skip-keys: ${{ matrix.os == 'ubuntu-26.04' && 'osrf_pycommon' || '' }}
         colcon-defaults: |
           {
             "build": {
@@ -41,6 +50,6 @@ jobs:
             }
           }
         colcon-mixin-repository: https://raw.githubusercontent.com/colcon/colcon-mixin-repository/master/index.yaml
-    - uses: codecov/codecov-action@v3
+    - uses: codecov/codecov-action@v7.1.1
       with:
-        file: ros_ws/lcov/total_coverage.info
+        files: ros_ws/lcov/total_coverage.info

@@ -12,34 +12,35 @@ on:
 jobs:
   build:
     name: build (ubuntu, ${{ matrix.ros_distribution }})
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-${{ matrix.ubuntu_version }}
+    container: ubuntu:${{ matrix.ubuntu_version }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - ros_distribution: "humble"
-            os: "ubuntu-22.04"
+            ubuntu_version: "22.04"
           - ros_distribution: "jazzy"
-            os: "ubuntu-24.04"
+            ubuntu_version: "24.04"
           - ros_distribution: "kilted"
-            os: "ubuntu-24.04"
+            ubuntu_version: "24.04"
           - ros_distribution: "lyrical"
-            os: "ubuntu-26.04"
+            ubuntu_version: "26.04"
           - ros_distribution: "rolling"
-            os: "ubuntu-26.04"
+            ubuntu_version: "26.04"
     steps:
-    - uses: actions/checkout@v7.0.1
     - uses: ros-tooling/setup-ros@0.7.22
       with:
         required-ros-distributions: ${{ matrix.ros_distribution }}
         # Rolling debs for Resolute are available from the testing repository.
         use-ros2-testing: ${{ matrix.ros_distribution == 'rolling' }}
+    - uses: actions/checkout@v7.0.1
     - uses: ros-tooling/action-ros-ci@0.4.8
       with:
         package-name: "launch_system_modes system_modes system_modes_examples system_modes_msgs test_launch_system_modes"
         target-ros2-distro: ${{ matrix.ros_distribution }}
         # rosdep has no rule for osrf_pycommon on Resolute.
-        rosdep-skip-keys: ${{ matrix.os == 'ubuntu-26.04' && 'osrf_pycommon' || '' }}
+        rosdep-skip-keys: ${{ matrix.ubuntu_version == '26.04' && 'osrf_pycommon' || '' }}
         colcon-defaults: |
           {
             "build": {

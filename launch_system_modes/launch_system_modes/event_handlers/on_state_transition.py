@@ -15,12 +15,14 @@
 """Module for OnStateTransition class."""
 
 from typing import Callable
+from typing import Iterable
 from typing import Optional
 from typing import Text
+from typing import Union
 
 from launch.event import Event
 from launch.event_handler import EventHandler
-from launch.some_entities_type import SomeEntitiesType
+from launch.launch_description_entity import LaunchDescriptionEntity
 from launch.some_substitutions_type import SomeSubstitutionsType
 
 from ..actions import System
@@ -33,7 +35,7 @@ class OnStateTransition(EventHandler):
     def __init__(
         self,
         *,
-        entities: SomeEntitiesType,
+        entities: Union[LaunchDescriptionEntity, Iterable[LaunchDescriptionEntity]],
         target_system_part: System = None,
         transition: Optional[SomeSubstitutionsType] = None,
         start_state: Optional[SomeSubstitutionsType] = None,

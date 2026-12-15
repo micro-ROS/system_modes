@@ -35,13 +35,14 @@ add_library(mode SHARED
 target_include_directories(mode PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>)
-target_link_libraries(mode
+target_link_libraries(mode PUBLIC
   rclcpp::rclcpp
   rcl_lifecycle::rcl_lifecycle
   rclcpp_lifecycle::rclcpp_lifecycle
   rosidl_typesupport_cpp::rosidl_typesupport_cpp
   ${lifecycle_msgs_TARGETS}
-  ${system_modes_msgs_TARGETS})
+  ${system_modes_msgs_TARGETS}
+)
 
 # Causes the visibility macros to use dllexport rather than dllimport,
 # which is appropriate when building the dll but not consuming it.
@@ -53,6 +54,7 @@ install(
 )
 install(
   TARGETS mode
+  EXPORT export_${PROJECT_NAME}
   ARCHIVE DESTINATION lib
   LIBRARY DESTINATION lib
   RUNTIME DESTINATION bin
@@ -207,10 +209,11 @@ if(BUILD_TESTING)
   endforeach()
 endif()
 
-ament_export_include_directories(include)
-ament_export_libraries(mode)
+ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)
 ament_export_dependencies(rclcpp)
+ament_export_dependencies(rcl_lifecycle)
 ament_export_dependencies(rclcpp_lifecycle)
+ament_export_dependencies(rosidl_typesupport_cpp)
 ament_export_dependencies(lifecycle_msgs)
 ament_export_dependencies(system_modes_msgs)
 ament_package()

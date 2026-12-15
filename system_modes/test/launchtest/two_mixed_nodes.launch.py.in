@@ -36,7 +36,7 @@ def generate_test_description():
 
     test_nodes = ExecuteProcess(
         cmd=[
-            "@PYTHON_EXECUTABLE@",
+            "@Python3_EXECUTABLE@",
             "@TEST_NODES@"
             ],
         name='test_two_mixed_nodes',

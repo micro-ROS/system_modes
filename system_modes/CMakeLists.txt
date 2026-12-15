@@ -182,6 +182,7 @@ if(BUILD_TESTING)
 
   # Launch Tests
   find_package(launch_testing_ament_cmake REQUIRED)
+  find_package(Python3 REQUIRED COMPONENTS Interpreter)
   set(launch_tests
     "two_lifecycle_nodes"           # Mode Manager with Lifecycle Nodes
     "two_mixed_nodes"               # Mode Manager with Lifecycle and non-Lifecycle Nodes

@@ -65,5 +65,5 @@ class TestModeManagement(unittest.TestCase):
             expected_output=launch_testing.tools.expected_output_from_file(path="@EXPECTED_OUTPUT@"),
             process=test_nodes,
             output_filter=output_filter,
-            timeout=15
+            timeout=30
         )

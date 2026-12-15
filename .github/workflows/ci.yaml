@@ -51,6 +51,8 @@ jobs:
             }
           }
         colcon-mixin-repository: https://raw.githubusercontent.com/colcon/colcon-mixin-repository/master/index.yaml
+    - name: Install GPG for Codecov verification
+      run: sudo apt-get install --no-install-recommends --yes gpg
     - uses: codecov/codecov-action@v7.1.1
       with:
         files: ros_ws/lcov/total_coverage.info

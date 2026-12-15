@@ -4,10 +4,11 @@
 # ROS 2 System Modes
 
 [![License](https://img.shields.io/badge/License-Apache%202-blue.svg)](https://github.com/micro-ROS/system_modes/blob/master/LICENSE)
-[![Build status](http://build.ros2.org/job/Hdev__system_modes__ubuntu_jammy_amd64/badge/icon?subject=Build%20farm%3A%20Humble)](http://build.ros2.org/job/Hdev__system_modes__ubuntu_jammy_amd64/)
-[![Build status](http://build.ros2.org/job/Jdev__system_modes__ubuntu_noble_amd64/badge/icon?subject=Build%20farm%3A%20Jazzy)](http://build.ros2.org/job/Jdev__system_modes__ubuntu_noble_amd64/)
-[![Build status](http://build.ros2.org/job/Rdev__system_modes__ubuntu_noble_amd64/badge/icon?subject=Build%20farm%3A%20Rolling)](http://build.ros2.org/job/Rdev__system_modes__ubuntu_noble_amd64/)
-[![Build status](https://github.com/micro-ROS/system_modes/workflows/CI%3A%20humble%2C%20jazzy%2C%20rolling/badge.svg)](https://github.com/micro-ROS/system_modes/actions)
+[![Build status](https://build.ros2.org/job/Hdev__system_modes__ubuntu_jammy_amd64/badge/icon?subject=Build%20farm%3A%20Humble)](https://build.ros2.org/job/Hdev__system_modes__ubuntu_jammy_amd64/)
+[![Build status](https://build.ros2.org/job/Jdev__system_modes__ubuntu_noble_amd64/badge/icon?subject=Build%20farm%3A%20Jazzy)](https://build.ros2.org/job/Jdev__system_modes__ubuntu_noble_amd64/)
+[![Build status](https://build.ros2.org/job/Kdev__system_modes__ubuntu_noble_amd64/badge/icon?subject=Build%20farm%3A%20Kilted)](https://build.ros2.org/job/Kdev__system_modes__ubuntu_noble_amd64/)
+[![Build status](https://build.ros2.org/job/Ldev__system_modes__ubuntu_resolute_amd64/badge/icon?subject=Build%20farm%3A%20Lyrical)](https://build.ros2.org/job/Ldev__system_modes__ubuntu_resolute_amd64/)
+[![Build status](https://github.com/micro-ROS/system_modes/actions/workflows/ci.yaml/badge.svg)](https://github.com/micro-ROS/system_modes/actions/workflows/ci.yaml)
 [![Code coverage](https://codecov.io/gh/micro-ROS/system_modes/branch/master/graph/badge.svg)](https://codecov.io/gh/micro-ROS/system_modes)
 
 This repository explores a system modes concept that is implemented for ROS 2 in these packages:

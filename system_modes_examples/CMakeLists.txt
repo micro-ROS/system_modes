@@ -24,9 +24,7 @@ add_executable(drive_base src/drive_base.cpp)
 target_include_directories(drive_base PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>)
-ament_target_dependencies(drive_base
-  "system_modes"
-)
+target_link_libraries(drive_base system_modes::mode)
 install(TARGETS drive_base
   EXPORT export_${PROJECT_NAME}
   DESTINATION lib/${PROJECT_NAME})
@@ -36,9 +34,7 @@ add_executable(manipulator src/manipulator.cpp)
 target_include_directories(manipulator PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>)
-ament_target_dependencies(manipulator
-  "system_modes"
-)
+target_link_libraries(manipulator system_modes::mode)
 install(TARGETS manipulator
   EXPORT export_${PROJECT_NAME}
   DESTINATION lib/${PROJECT_NAME})

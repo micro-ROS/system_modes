@@ -14,17 +14,17 @@
 // limitations under the License.
 #pragma once
 
-#include <rclcpp/node_interfaces/node_parameters.hpp>
-#include <rclcpp/parameter_map.hpp>
-
-#include <lifecycle_msgs/msg/state.hpp>
-
 #include <map>
 #include <mutex>
 #include <vector>
 #include <string>
 #include <memory>
 #include <utility>
+
+#include <rclcpp/node_interfaces/node_parameters.hpp>
+#include <rclcpp/parameter_map.hpp>
+
+#include <lifecycle_msgs/msg/state.hpp>
 
 using lifecycle_msgs::msg::State;
 

@@ -14,13 +14,13 @@
 // limitations under the License.
 #include "system_modes/mode.hpp"
 
-#include <lifecycle_msgs/msg/state.hpp>
-#include <lifecycle_msgs/msg/transition.hpp>
-
 #include <map>
 #include <string>
 #include <vector>
 #include <utility>
+
+#include <lifecycle_msgs/msg/state.hpp>
+#include <lifecycle_msgs/msg/transition.hpp>
 
 using std::string;
 using std::vector;

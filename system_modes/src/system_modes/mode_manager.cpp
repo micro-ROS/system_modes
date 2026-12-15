@@ -14,10 +14,6 @@
 // limitations under the License.
 #include "system_modes/mode_manager.hpp"
 
-#include <lifecycle_msgs/msg/state.hpp>
-#include <lifecycle_msgs/msg/transition.hpp>
-#include <lifecycle_msgs/msg/transition_event.hpp>
-
 #include <map>
 #include <string>
 #include <chrono>
@@ -28,6 +24,10 @@
 #include <iostream>
 #include <algorithm>
 #include <functional>
+
+#include <lifecycle_msgs/msg/state.hpp>
+#include <lifecycle_msgs/msg/transition.hpp>
+#include <lifecycle_msgs/msg/transition_event.hpp>
 
 #include "system_modes_msgs/msg/mode_event.hpp"
 

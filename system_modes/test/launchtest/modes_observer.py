@@ -2,6 +2,7 @@ from time import sleep
 
 from lifecycle_msgs.msg import TransitionEvent
 from lifecycle_msgs.srv import ChangeState
+from rcl_interfaces.msg import SetParametersResult
 import rclpy
 from rclpy.executors import SingleThreadedExecutor
 from rclpy.node import Node
@@ -61,8 +62,7 @@ class FakeLifecycleNode(Node):
                     # default mode
                     msg.goal_mode.label = '__DEFAULT__'
                 self.pubm.publish(msg)
-        self.successful = True
-        return self
+        return SetParametersResult(successful=True)
 
 
 class LifecycleClient(Node):

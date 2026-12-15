@@ -15,12 +15,14 @@
 """Module for OnModeChanged class."""
 
 from typing import Callable
+from typing import Iterable
 from typing import Optional
 from typing import Text
+from typing import Union
 
 from launch.event import Event
 from launch.event_handler import EventHandler
-from launch.some_entities_type import SomeEntitiesType
+from launch.launch_description_entity import LaunchDescriptionEntity
 from launch.some_substitutions_type import SomeSubstitutionsType
 
 from ..actions import SystemPart
@@ -33,7 +35,7 @@ class OnModeChanged(EventHandler):
     def __init__(
         self,
         *,
-        entities: SomeEntitiesType,
+        entities: Union[LaunchDescriptionEntity, Iterable[LaunchDescriptionEntity]],
         target_system_part: SystemPart = None,
         goal_mode: Optional[SomeSubstitutionsType] = None,
         matcher: Optional[Callable[[Event], bool]] = None,

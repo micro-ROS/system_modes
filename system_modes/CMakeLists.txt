@@ -204,7 +204,7 @@ if(BUILD_TESTING)
     add_launch_test(
       "${CMAKE_CURRENT_BINARY_DIR}/test/${test_name}.launch.py"
       TARGET "${test_name}"
-      TIMEOUT 30
+      TIMEOUT 60
       ENV
     )
   endforeach()

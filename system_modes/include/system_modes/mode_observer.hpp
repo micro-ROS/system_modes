@@ -14,16 +14,16 @@
 // limitations under the License.
 #pragma once
 
-#include <rclcpp/rclcpp.hpp>
-
-#include <lifecycle_msgs/msg/transition_event.hpp>
-#include <lifecycle_msgs/srv/get_state.hpp>
-
 #include <map>
 #include <memory>
 #include <mutex>
 #include <string>
 #include <utility>
+
+#include <rclcpp/rclcpp.hpp>
+
+#include <lifecycle_msgs/msg/transition_event.hpp>
+#include <lifecycle_msgs/srv/get_state.hpp>
 
 #include "system_modes/mode.hpp"
 #include "system_modes_msgs/msg/mode_event.hpp"

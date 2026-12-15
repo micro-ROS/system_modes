@@ -14,19 +14,19 @@
 // limitations under the License.
 #include "system_modes/mode_inference.hpp"
 
-#include <shared_mutex>
-
-#include <lifecycle_msgs/msg/state.hpp>
-#include <rclcpp/parameter.hpp>
-#include <rclcpp/parameter_map.hpp>
 #include <rcl_yaml_param_parser/parser.h>
 
+#include <shared_mutex>
 #include <map>
 #include <memory>
 #include <mutex>
 #include <string>
 #include <utility>
 #include <vector>
+
+#include <lifecycle_msgs/msg/state.hpp>
+#include <rclcpp/parameter.hpp>
+#include <rclcpp/parameter_map.hpp>
 
 using std::mutex;
 using std::string;

@@ -14,10 +14,11 @@
 // limitations under the License.
 
 #include <gtest/gtest.h>
-#include <lifecycle_msgs/msg/state.hpp>
 
 #include <string>
 #include <iostream>
+
+#include <lifecycle_msgs/msg/state.hpp>
 
 #include "system_modes/mode.hpp"
 

@@ -2,6 +2,14 @@
 Changelog for package system_modes_examples
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+* Replace ament_target_dependencies with target_link_libraries, link ``system_modes::mode`` (`#103 <https://github.com/micro-ROS/system_modes/issues/103>`_, `#104 <https://github.com/micro-ROS/system_modes/issues/104>`_)
+* Fix cpplint include order (`#104 <https://github.com/micro-ROS/system_modes/issues/104>`_)
+* Arne Nordmann maintains the packages again, on a best-effort basis (`#107 <https://github.com/micro-ROS/system_modes/issues/107>`_)
+* Affiliation of Arne Nordmann changed to private (`#92 <https://github.com/micro-ROS/system_modes/issues/92>`_)
+* Contributors: Arne Nordmann, Dhruv Patel, Ralph Lange
+
 0.9.0 (2020-07-21)
 ------------------
 

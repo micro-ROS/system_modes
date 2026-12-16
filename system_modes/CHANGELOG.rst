@@ -1,6 +1,17 @@
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Changelog for package system_modes_examples
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Changelog for package system_modes
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Forthcoming
+-----------
+* Replace ament_target_dependencies, removed in Lyrical, with target_link_libraries (`#103 <https://github.com/micro-ROS/system_modes/issues/103>`_)
+* Export CMake targets: downstream packages link ``system_modes::mode`` instead of using ``system_modes_INCLUDE_DIRS``/``system_modes_LIBRARIES`` (`#104 <https://github.com/micro-ROS/system_modes/issues/104>`_)
+* Fix tests for current Rolling, give launch tests more time, fix cpplint include order (`#104 <https://github.com/micro-ROS/system_modes/issues/104>`_)
+* Windows support (`#100 <https://github.com/micro-ROS/system_modes/issues/100>`_)
+* Quality declaration according to REP 2004 (`#64 <https://github.com/micro-ROS/system_modes/issues/64>`_)
+* Arne Nordmann maintains the packages again, on a best-effort basis (`#107 <https://github.com/micro-ROS/system_modes/issues/107>`_)
+* Affiliation of Arne Nordmann changed to private (`#92 <https://github.com/micro-ROS/system_modes/issues/92>`_)
+* Contributors: Arne Nordmann, Dhruv Patel, Ralph Lange, Silvio Traversaro
 
 0.9.0 (2020-07-21)
 ------------------

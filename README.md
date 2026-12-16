@@ -1,5 +1,5 @@
-| :warning: This repository is no longer maintained. If you are interested in taking over maintenance, please contact [Arne Nordmann](https://github.com/norro) or [Ralph Lange](https://github.com/ralph-lange). |
-|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| :information_source: Maintained on a best-effort basis: releases, build fixes, and PR reviews. No active feature development. |
+|-----------------------------------------------------------------------------------------------------------------------------------|
 
 # ROS 2 System Modes
 

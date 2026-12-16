@@ -7,7 +7,7 @@
     Interface package, containing message definitions and service definitions
     for the system modes package.
   </description>
-  <maintainer email="ros-orphaned-packages@googlegroups.com">Unmaintained see http://wiki.ros.org/MaintenanceGuide#Claiming_Maintainership</maintainer>
+  <maintainer email="github@norro.de">Arne Nordmann</maintainer>
   <license>Apache License 2.0</license>
 
   <url type="website">https://micro.ros.org/docs/concepts/client_library/lifecycle_and_system_modes/</url>

@@ -22,8 +22,6 @@ jobs:
             ubuntu_version: "22.04"
           - ros_distribution: "jazzy"
             ubuntu_version: "24.04"
-          - ros_distribution: "kilted"
-            ubuntu_version: "24.04"
           - ros_distribution: "lyrical"
             ubuntu_version: "26.04"
           - ros_distribution: "rolling"

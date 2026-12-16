@@ -5,27 +5,42 @@ on:
     branches: [ master ]
   pull_request:
     branches: [ master ]
+  workflow_dispatch:
   schedule:
-    # Run once per day to detect broken dependencies.
+    # Daily: Rolling and latest stable (Lyrical).
     - cron: '17 6 * * *'
+    # Weekly (Mondays): older stable distros (Humble, Jazzy).
+    - cron: '47 6 * * 1'
 
 jobs:
+  matrix:
+    runs-on: ubuntu-latest
+    outputs:
+      include: ${{ steps.set.outputs.include }}
+    steps:
+      - id: set
+        env:
+          EVENT: ${{ github.event_name }}
+          SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          latest='{"ros_distribution":"lyrical","ubuntu_version":"26.04"},{"ros_distribution":"rolling","ubuntu_version":"26.04"}'
+          older='{"ros_distribution":"humble","ubuntu_version":"22.04"},{"ros_distribution":"jazzy","ubuntu_version":"24.04"}'
+          if [ "$EVENT" = "schedule" ] && [ "$SCHEDULE" = "17 6 * * *" ]; then
+            echo "include=[$latest]" >> "$GITHUB_OUTPUT"
+          elif [ "$EVENT" = "schedule" ]; then
+            echo "include=[$older]" >> "$GITHUB_OUTPUT"
+          else
+            echo "include=[$older,$latest]" >> "$GITHUB_OUTPUT"
+          fi
   build:
+    needs: matrix
     name: build (ubuntu, ${{ matrix.ros_distribution }})
     runs-on: ubuntu-${{ matrix.ubuntu_version }}
     container: ubuntu:${{ matrix.ubuntu_version }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - ros_distribution: "humble"
-            ubuntu_version: "22.04"
-          - ros_distribution: "jazzy"
-            ubuntu_version: "24.04"
-          - ros_distribution: "lyrical"
-            ubuntu_version: "26.04"
-          - ros_distribution: "rolling"
-            ubuntu_version: "26.04"
+        include: ${{ fromJSON(needs.matrix.outputs.include) }}
     steps:
     - uses: ros-tooling/setup-ros@0.7.22
       with:

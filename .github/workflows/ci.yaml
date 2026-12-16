@@ -39,8 +39,6 @@ jobs:
       with:
         package-name: "launch_system_modes system_modes system_modes_examples system_modes_msgs test_launch_system_modes"
         target-ros2-distro: ${{ matrix.ros_distribution }}
-        # rosdep has no rule for osrf_pycommon on Resolute.
-        rosdep-skip-keys: ${{ matrix.ubuntu_version == '26.04' && 'osrf_pycommon' || '' }}
         colcon-defaults: |
           {
             "build": {

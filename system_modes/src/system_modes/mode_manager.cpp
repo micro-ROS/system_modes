@@ -380,7 +380,8 @@ ModeManager::change_state(
   // Publish info about this request
   auto info = std::make_shared<TransitionEvent>();
   if (this->current_modes_.find(node_name) != this->current_modes_.end()) {
-    info->start_state.label = this->current_modes_.at(node_name).state;
+    info->start_state.id = this->current_modes_.at(node_name).state;
+    info->start_state.label = state_label_(info->start_state.id);
   }
   info->transition.label = transition_label_(transition_id);
   info->transition.id = transition_id;
@@ -457,9 +458,7 @@ ModeManager::change_mode(
     node_name.c_str(),
     info->goal_mode.label.c_str());
 
-  this->current_modes_.emplace(
-    node_name,
-    StateAndMode(State::PRIMARY_STATE_ACTIVE, mode_name.c_str()));
+  this->current_modes_[node_name] = StateAndMode(State::PRIMARY_STATE_ACTIVE, mode_name);
 
   auto nodes = this->mode_inference_->get_nodes();
   if (std::find(nodes.begin(), nodes.end(), node_name) != nodes.end()) {
@@ -513,8 +512,8 @@ ModeManager::change_part_state(const string & node, unsigned int transition)
   info->transition.label = transition_label_(transition);
   info->transition.id = transition;
   if (this->current_modes_.find(node) != this->current_modes_.end()) {
-    info->start_state.label = this->current_modes_.at(node).state;
-    info->start_state.id = state_id_(info->start_state.label);
+    info->start_state.id = this->current_modes_.at(node).state;
+    info->start_state.label = state_label_(info->start_state.id);
   }
   info->goal_state.id = goal_state_(info->transition.id);
   info->goal_state.label = state_label_(info->goal_state.id);
@@ -602,7 +601,7 @@ ModeManager::handle_system_deviation(const std::string &)
           if (system_actual.state != rule.new_system_target.state) {
             // TODO(anordman): this is hacky and needs lifecycle servicing
             if ((system_actual.state == State::PRIMARY_STATE_ACTIVE ||
-              State::TRANSITION_STATE_ACTIVATING) &&
+              system_actual.state == State::TRANSITION_STATE_ACTIVATING) &&
               rule.new_system_target.state == State::PRIMARY_STATE_INACTIVE)
             {
               change_state(rule.system, transition_id_("deactivate"), true);

@@ -26,10 +26,10 @@
 
 #include <lifecycle_msgs/msg/state.hpp>
 
-using lifecycle_msgs::msg::State;
-
 namespace system_modes
 {
+
+using lifecycle_msgs::msg::State;
 
 static const char DEFAULT_MODE[] = "__DEFAULT__";
 

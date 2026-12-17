@@ -66,21 +66,21 @@ ModeObserver::get(const std::string & part_name)
 void
 ModeObserver::observe(const std::string & part_name)
 {
-  std::unique_lock<shared_mutex> lock(mutex_);
-
-  cache_[part_name] = StateAndMode();
+  // Initial state and mode via service requests. The lock is not held while
+  // spinning, because callbacks of parts that are already observed need it.
+  StateAndMode initial;
 
   // Initial try to get current state via service request
   std::string topic = part_name + "/get_state";
   auto gsrequest = std::make_shared<GetState::Request>();
   auto stateclient = node_handle_.lock()->create_client<GetState>(topic);
-  if (stateclient->wait_for_service(std::chrono::microseconds(500))) {
+  if (stateclient->wait_for_service(500ms)) {
     auto state = stateclient->async_send_request(gsrequest);
     if (rclcpp::spin_until_future_complete(node_handle_.lock(), state) ==
       rclcpp::FutureReturnCode::SUCCESS)
     {
       auto result = state.get();
-      cache_[part_name].state = result->current_state.id;
+      initial.state = result->current_state.id;
     }
   }
 
@@ -88,15 +88,18 @@ ModeObserver::observe(const std::string & part_name)
   topic = part_name + "/get_mode";
   auto gmrequest = std::make_shared<GetMode::Request>();
   auto modeclient = node_handle_.lock()->create_client<GetMode>(topic);
-  if (modeclient->wait_for_service(std::chrono::microseconds(500))) {
+  if (modeclient->wait_for_service(500ms)) {
     auto mode = modeclient->async_send_request(gmrequest);
     if (rclcpp::spin_until_future_complete(node_handle_.lock(), mode) ==
       rclcpp::FutureReturnCode::SUCCESS)
     {
       auto result = mode.get();
-      cache_[part_name].mode = result->current_mode;
+      initial.mode = result->current_mode;
     }
   }
+
+  std::unique_lock<shared_mutex> lock(mutex_);
+  cache_[part_name] = initial;
 
   // Set up transition subscriber and mode event subscriber for continuous observation
   topic = part_name + "/transition_event";

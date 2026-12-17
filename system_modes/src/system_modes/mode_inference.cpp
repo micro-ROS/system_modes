@@ -42,8 +42,7 @@ namespace system_modes
 {
 
 ModeInference::ModeInference(const string & model_path)
-: mode_handling_(new ModeHandling(model_path)),
-  nodes_(), nodes_target_(),
+: nodes_(), nodes_target_(),
   systems_(), systems_target_(),
   modes_(),
   nodes_mutex_(), systems_mutex_(), modes_mutex_(), parts_mutex_(),
@@ -448,7 +447,7 @@ ModeInference::get_or_infer(const string & part)
 
   try {
     auto stateAndModeInfer = this->infer(part);
-    if (stateAndMode.state == 0 && !stateAndModeInfer.state == 0) {
+    if (stateAndMode.state == 0 && stateAndModeInfer.state != 0) {
       stateAndMode.state = stateAndModeInfer.state;
       stateAndMode.mode = stateAndModeInfer.mode;
     }
@@ -721,21 +720,32 @@ ModeInference::infer_transitions()
   }
 
   {
-    std::unique_lock<shared_mutex> slock(this->systems_mutex_);
+    // Inferring a system recurses into its sub-systems via infer(), which locks
+    // systems_mutex_ shared. Holding it exclusively here would make that
+    // re-lock fail, so only the cache is locked exclusively.
     std::unique_lock<shared_mutex> sclock(this->systems_cache_mutex_);
-    StatesMap::iterator it;
-    for (it = systems_.begin(); it != systems_.end(); it++) {
-      if (systems_cache_.count(it->first) < 1) {
-        systems_cache_[it->first] = systems_.at(it->first);
+    const auto systems = get_systems();
+
+    // Initialize the cache of all systems first: inferring a system also
+    // updates the state of its sub-systems.
+    {
+      std::shared_lock<shared_mutex> slock(this->systems_mutex_);
+      for (const auto & system : systems) {
+        if (systems_cache_.count(system) < 1) {
+          systems_cache_[system] = systems_.at(system);
+        }
       }
+    }
+
+    for (const auto & system : systems) {
       try {
-        auto sm_current = infer_system(it->first);
-        if (sm_current != systems_cache_[it->first]) {
+        auto sm_current = infer(system);
+        if (sm_current != systems_cache_[system]) {
           // Detected a transition
-          transitions[it->first] = make_pair(systems_cache_.at(it->first), sm_current);
+          transitions[system] = make_pair(systems_cache_.at(system), sm_current);
 
           // Cache newly inferred state and mode for next inference of transitions
-          systems_cache_[it->first] = sm_current;
+          systems_cache_[system] = sm_current;
         }
       } catch (...) {
         // inference may not work due to too little information

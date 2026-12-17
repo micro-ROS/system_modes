@@ -2,8 +2,8 @@
 Changelog for package system_modes_msgs
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Forthcoming
------------
+0.10.0 (2026-12-17)
+-------------------
 * Arne Nordmann maintains the packages again, on a best-effort basis (`#107 <https://github.com/micro-ROS/system_modes/issues/107>`_)
 * Affiliation of Arne Nordmann changed to private (`#92 <https://github.com/micro-ROS/system_modes/issues/92>`_)
 * Contributors: Arne Nordmann, Ralph Lange

@@ -2,8 +2,8 @@
 Changelog for package system_modes
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Forthcoming
------------
+0.10.0 (2026-12-17)
+-------------------
 * Replace ament_target_dependencies, removed in Lyrical, with target_link_libraries (`#103 <https://github.com/micro-ROS/system_modes/issues/103>`_)
 * Export CMake targets: downstream packages link ``system_modes::mode`` instead of using ``system_modes_INCLUDE_DIRS``/``system_modes_LIBRARIES`` (`#104 <https://github.com/micro-ROS/system_modes/issues/104>`_)
 * Fix tests for current Rolling, give launch tests more time, fix cpplint include order (`#104 <https://github.com/micro-ROS/system_modes/issues/104>`_)

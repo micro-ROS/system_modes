@@ -5,7 +5,7 @@ package_name = 'launch_system_modes'
 
 setup(
     name=package_name,
-    version='0.9.0',
+    version='0.10.0',
     packages=find_packages(exclude=['test']),
     data_files=[
         ('share/ament_index/resource_index/packages',

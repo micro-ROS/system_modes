@@ -2,8 +2,8 @@
 Changelog for package launch_system_modes
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Forthcoming
------------
+0.10.0 (2026-12-17)
+-------------------
 * Drop unused osrf_pycommon dependency, removed from Rolling; declare launch_ros and lifecycle_msgs; fix setup.py version and install_requires (`#106 <https://github.com/micro-ROS/system_modes/issues/106>`_)
 * Remove unused importlib-metadata dependency (`#102 <https://github.com/micro-ROS/system_modes/issues/102>`_)
 * Keep launch event handlers compatible with Humble and current Rolling (`#104 <https://github.com/micro-ROS/system_modes/issues/104>`_, `#105 <https://github.com/micro-ROS/system_modes/issues/105>`_)

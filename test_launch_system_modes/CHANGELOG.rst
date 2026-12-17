@@ -2,8 +2,8 @@
 Changelog for package test_launch_system_modes
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Forthcoming
------------
+0.10.0 (2026-12-17)
+-------------------
 * Fix launch tests for current Rolling (`#104 <https://github.com/micro-ROS/system_modes/issues/104>`_)
 * Arne Nordmann maintains the packages again, on a best-effort basis (`#107 <https://github.com/micro-ROS/system_modes/issues/107>`_)
 * Affiliation of Arne Nordmann changed to private (`#92 <https://github.com/micro-ROS/system_modes/issues/92>`_)

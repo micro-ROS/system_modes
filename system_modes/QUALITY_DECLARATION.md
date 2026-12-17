@@ -2,46 +2,38 @@ This document is a declaration of software quality for the `system_modes` packag
 
 # System Modes Quality Declaration
 
-The package `system_modes` claims to be in the **Quality Level 3** category.
+The package `system_modes` claims to be in the **Quality Level 4** category.
 
-Below are the rationales, notes, and caveats for this claim, organized by each requirement listed in the [Package Quality Categories in REP-2004](https://index.ros.org/doc/ros2/Contributing/Developer-Guide/#package-quality-categories) of the ROS 2 developer guide.
+It does not meet Quality Level 3: the version is not yet stable (< 1.0.0, requirement 1.ii), and Windows, a tier 1 platform, is not supported. See also the known issues in the [README](../README.md#known-issueslimitations).
+
+Below are the rationales, notes, and caveats for this claim, organized by each requirement listed in the [Package Quality Categories in REP-2004](https://www.ros.org/reps/rep-2004.html).
 
 ## Version Policy [1]
 
 ### Version Scheme [1.i]
 
-`system_modes` uses `semver` according to the recommendation for ROS Core packages in the [ROS 2 Developer Guide](https://index.ros.org/doc/ros2/Contributing/Developer-Guide/#versioning).
+`system_modes` uses `semver`.
 
 ### Version Stability [1.ii]
 
-`system_modes` is at a stable version, i.e. `>= 1.0.0`.
+`system_modes` is not yet at a stable version, i.e. `< 1.0.0`.
 The current version can be found in its [package.xml](package.xml), and its change history can be found in its [CHANGELOG](CHANGELOG.rst).
 
 ### Public API Declaration [1.iii]
 
 All symbols in the installed headers are considered part of the public API.
 
-Except for the exclusions listed below, all installed headers are in the `include` directory of the package, headers in any other folders are not installed and considered private.
+All installed headers are in the `include` directory of the package, headers in any other folders are not installed and considered private.
 
-### API Stability Policy [1.iv]
+### API and ABI Stability [1.iv]/[1.v]/[1.vi]
 
-`system_modes` will not break public API within a released ROS distribution, i.e. no major releases once the ROS distribution is released.
-
-### ABI Stability Policy [1.v]
-
-`system_modes` contains C++ code and therefore must be concerned with ABI stability, and will maintain ABI stability within a ROS distribution.
-
-### ABI and ABI Stability Within a Released ROS Distribution [1.vi]
-
-`system_modes` will not break API nor ABI within a released ROS distribution, i.e. no major releases once the ROS distribution is released.
+`system_modes` contains C++ code. Before 1.0.0 there is no API or ABI stability guarantee. Changes that break API or ABI increment the minor version and are released into Rolling only, not into a released ROS distribution.
 
 ## Change Control Process [2]
 
-`system_modes` follows the recommended guidelines for ROS Core packages in the [ROS 2 Developer Guide](https://index.ros.org/doc/ros2/Contributing/Developer-Guide/#change-control-process).
-
 ### Change Requests [2.i]
 
-All changes will occur through a pull request, check [ROS 2 Developer Guide](https://index.ros.org/doc/ros2/Contributing/Developer-Guide/#change-control-process) for additional information.
+All changes occur through a pull request.
 
 ### Contributor Origin [2.ii]
 
@@ -49,10 +41,10 @@ This package uses DCO as its confirmation of contributor origin policy. More inf
 
 ### Continuous Integration [2.iv]
 
-All pull requests must pass CI on all [tier 1 platforms](https://www.ros.org/reps/rep-2000.html#support-tiers) (currently not true for tier 1 platform _Windows_).
+All pull requests must pass CI. CI builds and tests on Ubuntu for all supported ROS distributions, but not on Windows or macOS.
 Latest build results can be seen [here](https://github.com/micro-ROS/system_modes/actions).
 
-###  Documentation Policy [2.v]
+### Documentation Policy [2.v]
 
 All pull requests must resolve related documentation changes before merging.
 
@@ -60,49 +52,30 @@ All pull requests must resolve related documentation changes before merging.
 
 ### Feature Documentation [3.i]
 
-`system_modes` has a [feature list](http://docs.ros2.org/latest/api/system_modes/) and each item in the list links to the corresponding feature documentation. There is documentation for all of the features, and new features require documentation before being added.
+The features of `system_modes` are documented in its [README](README.md).
 
 ### License [3.iii]
 
 The license for `system_modes` is Apache 2.0, and a summary is in each source file, the type is declared in the [`package.xml`](./package.xml) manifest file, and a full copy of the license is in the [`LICENSE`](../LICENSE) file.
 
-There is an automated test which runs a linter that ensures each file has a license statement. [Here](http://build.ros2.org/view/Rpr/job/Rpr__system_modes__ubuntu_focal_amd64/lastCompletedBuild/testReport/system_modes/)**TODO** can be found a list with the latest results of the various linters being run on the package.
-
 ### Copyright Statements [3.iv]
 
-The copyright holders each provide a statement of copyright in each source code file in `system_modes`.
-
-There is an automated test which runs a linter that ensures each file has at least one copyright statement. Latest linter result report can be seen [here](http://build.ros2.org/view/Rpr/job/Rpr__system_modes__ubuntu_focal_amd64/lastCompletedBuild/testReport/system_modes/copyright/). **TODO**
+The copyright holders each provide a statement of copyright in each source code file in `system_modes`. The copyright linter is currently disabled in [CMakeLists.txt](CMakeLists.txt).
 
 ## Testing [4]
 
 ### Feature Testing [4.i]
 
-Each feature in `system_modes` has corresponding tests which simulate typical usage, located in the [`test`](https://github.com/micro-ROS/system_modes/tree/master/system_modes/test) directory.
-New features are required to have tests before being added.
-Latest test results can be seen [here](https://github.com/micro-ROS/system_modes/actions).
+Unit tests cover model parsing, mode inference, rules parsing, the mode observer and the mode monitor. Launch tests cover the mode manager with flat hierarchies of lifecycle and non-lifecycle nodes. The mode manager itself has no unit tests beyond construction, and the known issues listed in the README are not covered by tests.
+Tests are located in the [`test`](https://github.com/micro-ROS/system_modes/tree/master/system_modes/test) directory.
 
 ### Coverage [4.iii]
 
-`system_modes` follows the recommendations for ROS Core packages in the [ROS 2 Developer Guide](https://index.ros.org/doc/ros2/Contributing/Developer-Guide/#code-coverage), and opts to use line coverage instead of branch coverage.
-
-This includes:
-
-- tracking and reporting line coverage statistics
-- achieving and maintaining a reasonable branch line coverage (90-100%)
-- no lines are manually skipped in coverage calculations
-
-Changes are required to make a best effort to keep or increase coverage before being accepted, but decreases are allowed if properly justified and accepted by reviewers.
-
-Current coverage statistics can be viewed [here](https://codecov.io/gh/micro-ROS/system_modes).
-
-`system_modes` has a line coverage `>= 20%`, which is calculated over all directories within `system_modes`.
+Line coverage is tracked, see [codecov](https://codecov.io/gh/micro-ROS/system_modes). There is no coverage target.
 
 ### Linters and Static Analysis [4.v]
 
-`system_modes` uses and passes all the ROS2 standard linters and static analysis tools for a C++ package as described in the [ROS 2 Developer Guide](https://index.ros.org/doc/ros2/Contributing/Developer-Guide/#linters-and-static-analysis). Passing implies there are no linter/static errors when testing against CI of supported platforms.
-
-Latest linting results can be seen [here](https://github.com/micro-ROS/system_modes/actions).
+`system_modes` uses the ROS 2 standard linters and static analysis tools for a C++ package (except the copyright linter, see [3.iv]) and passes them in CI.
 
 ## Dependencies [5]
 
@@ -116,13 +89,17 @@ It also has several test dependencies, which do not affect the resulting quality
 
 `system_modes` has the following runtime ROS dependencies:
 
+#### `rclcpp`
+
+The `rclcpp` package provides the ROS client library in C++. It is **Quality Level 1**, see its [Quality Declaration document](https://github.com/ros2/rclcpp/blob/rolling/rclcpp/QUALITY_DECLARATION.md).
+
 #### `rclcpp_lifecycle`
 
-The `rclcpp` package provides theROS client library in C++. It is **Quality Level 1**, see its [Quality Declaration document](https://github.com/ros2/rclcpp/blob/master/rclcpp/QUALITY_DECLARATION.md). The same is true for its transient dependencies, see its [Quality Declaration document](https://github.com/ros2/rclcpp/blob/master/rclcpp/QUALITY_DECLARATION.md).
+The `rclcpp_lifecycle` package provides the ROS 2 standard lifecycle in C++. It is **Quality Level 1**, see its [Quality Declaration document](https://github.com/ros2/rclcpp/blob/rolling/rclcpp_lifecycle/QUALITY_DECLARATION.md).
 
-#### `rclcpp_lifecycle`
+#### `system_modes_msgs`
 
-The `rclcpp_lifecycle` package provides the ROS 2 standard lifecycle in C++. It is **Quality Level 1**, see its [Quality Declaration document](https://github.com/ros2/rclcpp/blob/master/rclcpp_lifecycle/QUALITY_DECLARATION.md). The same is true for its transient dependencies, see its [Quality Declaration document](https://github.com/ros2/rclcpp/blob/master/rclcpp_lifecycle/QUALITY_DECLARATION.md).
+The `system_modes_msgs` package provides the message and service definitions of system modes. It is part of this repository and has no quality declaration.
 
 ### Direct Runtime non-ROS Dependency [5.iii]
 
@@ -130,7 +107,7 @@ The `rclcpp_lifecycle` package provides the ROS 2 standard lifecycle in C++. It 
 
 ## Platform Support [6]
 
-`system_modes` supports all of the tier 1 platforms as described in [REP-2000](https://www.ros.org/reps/rep-2000.html#support-tiers) (currently not true for tier 1 platform _Windows_), and tests each change against all of them.
+`system_modes` builds and is tested on Ubuntu. Windows and macOS are not supported, see [#35](https://github.com/micro-ROS/system_modes/issues/35) and [#86](https://github.com/micro-ROS/system_modes/issues/86).
 
 ## Security
 

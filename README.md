@@ -58,6 +58,15 @@ Please notice the following issues/limitations:
 * The [Error Handling and Rules](./system_modes/README.md#error-handling-and-rules-experimental) feature is still experimental and might be subject to major changes. However, if no rules are specified in the model file, this feature is not used.
 * The mode inference and the error handling and rules feature do not work as intended if some of the involved nodes are non-lifecycle nodes.
 
+The following issues were reproduced with 0.10.0 on Rolling:
+
+* Nested hierarchies (a system that contains a sub-system) do not work: the outer system never reports reaching its target, see [#7](https://github.com/micro-ROS/system_modes/issues/7).
+* The reported state and mode of a system may not converge to the requested one, although the nodes are configured correctly, see [#110](https://github.com/micro-ROS/system_modes/issues/110).
+* Rules may fire against a transition that is still in progress and revert it, see [#94](https://github.com/micro-ROS/system_modes/issues/94).
+* `change_state` and `change_mode` of the mode manager return `success` as soon as the request is forwarded, not when (or whether) it was reached, see [#111](https://github.com/micro-ROS/system_modes/issues/111).
+* After a restart, the mode manager reports every state and mode as `unknown` until each node changes again, see [#112](https://github.com/micro-ROS/system_modes/issues/112).
+* Two modes of a node with identical parameter values cannot be told apart by the mode inference.
+
 ## Acknowledgments
 
 This activity has received funding from the European Research Council (ERC) under the European Union's Horizon 2020 research and innovation programme (grant agreement n° 780785).

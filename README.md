@@ -57,6 +57,12 @@ Please notice the following issues/limitations:
 * Currently, (sub-)systems managed by the mode manager are not recognized by the `ros2 lifecycle` tool (*"Node not found"*). So to trigger lifecycle transitions in (sub-)systems, you have to go with the `ros2 service call` tool. Check the [system_modes_examples](./system_modes_examples/) documentation for example calls.
 * The [Error Handling and Rules](./system_modes/README.md#error-handling-and-rules-experimental) feature is still experimental and might be subject to major changes. However, if no rules are specified in the model file, this feature is not used.
 * The mode inference and the error handling and rules feature do not work as intended if some of the involved nodes are non-lifecycle nodes.
+* Nested hierarchies (a system that contains a sub-system) do not work: the outer system never reports reaching its target, see [#7](https://github.com/micro-ROS/system_modes/issues/7).
+* The reported state and mode of a system may not converge to the requested one, although the nodes are configured correctly, see [#110](https://github.com/micro-ROS/system_modes/issues/110).
+* Rules may fire against a transition that is still in progress and revert it, see [#94](https://github.com/micro-ROS/system_modes/issues/94).
+* `change_state` and `change_mode` of the mode manager return `success` as soon as the request is forwarded, not when (or whether) it was reached, see [#111](https://github.com/micro-ROS/system_modes/issues/111).
+* After a restart, the mode manager reports every state and mode as `unknown` until each node changes again, see [#112](https://github.com/micro-ROS/system_modes/issues/112).
+* Two modes of a node with identical parameter values cannot be told apart by the mode inference.
 
 ## Acknowledgments
 

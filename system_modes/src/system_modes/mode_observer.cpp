@@ -66,6 +66,8 @@ ModeObserver::get(const std::string & part_name)
 void
 ModeObserver::observe(const std::string & part_name)
 {
+  constexpr auto service_wait_timeout = 500ms;
+
   // Initial state and mode via service requests. The lock is not held while
   // spinning, because callbacks of parts that are already observed need it.
   StateAndMode initial;
@@ -74,7 +76,7 @@ ModeObserver::observe(const std::string & part_name)
   std::string topic = part_name + "/get_state";
   auto gsrequest = std::make_shared<GetState::Request>();
   auto stateclient = node_handle_.lock()->create_client<GetState>(topic);
-  if (stateclient->wait_for_service(500ms)) {
+  if (stateclient->wait_for_service(service_wait_timeout)) {
     auto state = stateclient->async_send_request(gsrequest);
     if (rclcpp::spin_until_future_complete(node_handle_.lock(), state) ==
       rclcpp::FutureReturnCode::SUCCESS)
@@ -88,7 +90,7 @@ ModeObserver::observe(const std::string & part_name)
   topic = part_name + "/get_mode";
   auto gmrequest = std::make_shared<GetMode::Request>();
   auto modeclient = node_handle_.lock()->create_client<GetMode>(topic);
-  if (modeclient->wait_for_service(500ms)) {
+  if (modeclient->wait_for_service(service_wait_timeout)) {
     auto mode = modeclient->async_send_request(gmrequest);
     if (rclcpp::spin_until_future_complete(node_handle_.lock(), mode) ==
       rclcpp::FutureReturnCode::SUCCESS)

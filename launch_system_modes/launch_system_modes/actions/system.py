@@ -36,8 +36,6 @@ from ..events import ChangeState
 from ..events import ModeChanged
 from ..events import StateTransition
 
-_logger = launch.logging.get_logger(__name__)
-
 
 class System(Action, SystemPart):
     """Action that handles system modes of systems."""
@@ -63,30 +61,36 @@ class System(Action, SystemPart):
         self.__logger = launch.logging.get_logger(__name__)
         self.__rclpy_mode_subscription = None
         self.__rclpy_state_subscription = None
-        _logger.debug('System action "' + self.get_name() + '" initialized')
+        self.__logger.debug('System action "' + self.get_name() + '" initialized')
 
     def _on_mode_event(self, context, msg):
-        _logger.debug('System action "' + self.get_name() + '" caught mode event '
-                      + msg.goal_mode.label)
+        self.__logger.debug(
+            'System action "' + self.get_name() + '" caught mode event '
+            + msg.goal_mode.label)
 
         event = ModeChanged(action=self, msg=msg)
         self.__current_mode = msg.goal_mode.label
-        _logger.debug(' -> emitting ModeChanged event for ' + self.get_name() + 's change to '
-                      + msg.goal_mode.label)
+        self.__logger.debug(
+            ' -> emitting ModeChanged event for ' + self.get_name()
+            + 's change to '
+            + msg.goal_mode.label)
         context.asyncio_loop.call_soon_threadsafe(lambda: context.emit_event_sync(event))
 
     def _on_state_event(self, context, msg):
-        _logger.debug('System action "' + self.get_name() + '" caught transition event '
-                      + str(msg.transition.id))
+        self.__logger.debug(
+            'System action "' + self.get_name() + '" caught transition event '
+            + str(msg.transition.id))
 
         event = StateTransition(action=self, msg=msg)
         self.__current_state = msg.goal_state.label
-        _logger.debug(' -> emitting StateTransition event for ' + self.get_name() + 's change to '
-                      + msg.goal_state.label)
+        self.__logger.debug(
+            ' -> emitting StateTransition event for ' + self.get_name()
+            + 's change to '
+            + msg.goal_state.label)
         context.asyncio_loop.call_soon_threadsafe(lambda: context.emit_event_sync(event))
 
     def _call_change_mode(self, request, context: launch.LaunchContext):
-        _logger.debug('System action "' + self.get_name() + '" _call_change_mode')
+        self.__logger.debug('System action "' + self.get_name() + '" _call_change_mode')
         while not self.__rclpy_change_mode_client.wait_for_service(timeout_sec=1.0):
             if context.is_shutdown:
                 self.__logger.warning(
@@ -126,7 +130,7 @@ class System(Action, SystemPart):
             )
 
     def _call_change_state(self, request, context: launch.LaunchContext):
-        _logger.debug('System action "' + self.get_name() + '" _call_change_state')
+        self.__logger.debug('System action "' + self.get_name() + '" _call_change_state')
         while not self.__rclpy_change_state_client.wait_for_service(timeout_sec=1.0):
             if context.is_shutdown:
                 self.__logger.warning(
@@ -166,26 +170,28 @@ class System(Action, SystemPart):
             )
 
     def _on_change_mode_event(self, context: launch.LaunchContext) -> None:
-        _logger.debug('System action "' + self.get_name() + '" caught mode change request')
+        self.__logger.debug('System action "' + self.get_name() + '" caught mode change request')
         typed_event = cast(ChangeMode, context.locals.event)
         if not typed_event.system_part_matcher(self):
             return None
         request = system_modes_msgs.srv.ChangeMode.Request()
         request.mode_name = typed_event.mode_name
-        _logger.debug(' -> attempting mode change of ' + self.get_name() + ' to '
-                      + typed_event.mode_name)
+        self.__logger.debug(
+            ' -> attempting mode change of ' + self.get_name() + ' to '
+            + typed_event.mode_name)
         context.add_completion_future(
             context.asyncio_loop.run_in_executor(None, self._call_change_mode, request, context))
 
     def _on_change_state_event(self, context: launch.LaunchContext) -> None:
-        _logger.debug('System action "' + self.get_name() + '" caught state change request')
+        self.__logger.debug('System action "' + self.get_name() + '" caught state change request')
         typed_event = cast(ChangeState, context.locals.event)
         if not typed_event.system_part_matcher(self):
             return None
         request = lifecycle_msgs.srv.ChangeState.Request()
         request.transition.id = typed_event.transition_id
-        _logger.debug(' -> attempting state change of ' + self.get_name() + ' to '
-                      + str(typed_event.transition_id))
+        self.__logger.debug(
+            ' -> attempting state change of ' + self.get_name() + ' to '
+            + str(typed_event.transition_id))
         context.add_completion_future(
             context.asyncio_loop.run_in_executor(None, self._call_change_state, request, context))
 

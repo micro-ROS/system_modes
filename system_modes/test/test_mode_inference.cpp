@@ -215,3 +215,27 @@ TEST(TestModeInference, infer_transitions) {
   // Expect to have cleared transitions
   EXPECT_EQ(0u, inference.infer_transitions().size());
 }
+
+TEST(TestModeInference, infer_transitions_nested) {
+  ModeInference inference(MODE_FILE_NESTED);
+
+  StateAndMode active_default(State::PRIMARY_STATE_ACTIVE, "__DEFAULT__");
+  StateAndMode inactive(State::PRIMARY_STATE_INACTIVE, "");
+  inference.update_target("robot", active_default);
+  inference.update_target("system", active_default);
+  inference.update("part0", inactive);
+  inference.update("part1", active_default);
+  inference.update("part2", active_default);
+
+  // Both the sub-system and the outer system report their transition
+  auto transitions = inference.infer_transitions();
+  ASSERT_EQ(1u, transitions.count("system"));
+  EXPECT_EQ(State::PRIMARY_STATE_ACTIVE, transitions["system"].second.state);
+  EXPECT_EQ("__DEFAULT__", transitions["system"].second.mode);
+  ASSERT_EQ(1u, transitions.count("robot"));
+  EXPECT_EQ(State::PRIMARY_STATE_ACTIVE, transitions["robot"].second.state);
+  EXPECT_EQ("__DEFAULT__", transitions["robot"].second.mode);
+
+  // Expect to have cleared transitions
+  EXPECT_EQ(0u, inference.infer_transitions().size());
+}

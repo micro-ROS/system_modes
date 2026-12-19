@@ -17,9 +17,12 @@
 from typing import Callable
 
 from launch.event import Event
+import launch.logging
 
 if False:
     from launch_system_modes.actions import SystemPart  # noqa: F401
+
+_logger = launch.logging.get_logger(__name__)
 
 
 class ChangeMode(Event):
@@ -43,7 +46,7 @@ class ChangeMode(Event):
         super().__init__()
         self.__system_part_matcher = system_part_matcher
         self.__mode_name = mode_name
-        print('ChangeMode event initialized for mode: '+mode_name)
+        _logger.debug('ChangeMode event initialized for mode: '+mode_name)
 
     @property
     def system_part_matcher(self) -> Callable[['SystemPart'], bool]:

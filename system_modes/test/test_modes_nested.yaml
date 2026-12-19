@@ -1,0 +1,67 @@
+# config/test: two-level hierarchy
+---
+
+robot:
+  ros__parameters:
+    type: system
+    parts:
+      system
+      part2
+    modes:
+      __DEFAULT__:
+        system: active
+        part2: active
+      HEAVY:
+        system: active.AA
+        part2: active.STRONG
+
+system:
+  ros__parameters:
+    type: system
+    parts:
+      part0
+      part1
+    modes:
+      __DEFAULT__:
+        part0: inactive
+        part1: active
+      AA:
+        part0: active.FOO
+        part1: active.AAA
+
+part0:
+  ros__parameters:
+    type: node
+    modes:
+      __DEFAULT__:
+        ros__parameters:
+          foo: 0.1
+          bar: WARN
+      FOO:
+        ros__parameters:
+          foo: 0.1
+          bar: DBG
+
+part1:
+  ros__parameters:
+    type: node
+    modes:
+      __DEFAULT__:
+        ros__parameters:
+          foo: 0.1
+          bar: WARN
+      AAA:
+        ros__parameters:
+          foo: 0.2
+          bar: DBG
+
+part2:
+  ros__parameters:
+    type: node
+    modes:
+      __DEFAULT__:
+        ros__parameters:
+          foo: 0.1
+      STRONG:
+        ros__parameters:
+          foo: 0.2

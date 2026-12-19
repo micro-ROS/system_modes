@@ -14,14 +14,26 @@
 // limitations under the License.
 #include <gtest/gtest.h>
 
+#include <chrono>
+#include <memory>
 #include <stdexcept>
+#include <string>
+#include <thread>
+#include <utility>
+#include <vector>
 
 #include <rclcpp/rclcpp.hpp>
+#include <rclcpp/wait_for_message.hpp>
 
 #include "system_modes/modefiles.h"
 #include "system_modes/mode_manager.hpp"
 
 using system_modes::ModeManager;
+using system_modes::StateAndMode;
+using lifecycle_msgs::msg::State;
+using lifecycle_msgs::msg::Transition;
+using lifecycle_msgs::msg::TransitionEvent;
+using namespace std::chrono_literals;
 
 TEST(TestModeManager, initialization) {
   ModeManager * manager;
@@ -29,4 +41,92 @@ TEST(TestModeManager, initialization) {
   EXPECT_THROW(manager = new ModeManager(), std::invalid_argument);
 
   (void) manager;
+}
+
+class TestableModeManager : public ModeManager
+{
+public:
+  using ModeManager::change_mode;
+  using ModeManager::change_part_state;
+
+  bool change_state(
+    const std::string & part, unsigned int transition, bool transitive = true) override
+  {
+    state_requests.emplace_back(part, transition);
+    return ModeManager::change_state(part, transition, transitive);
+  }
+
+  std::vector<std::pair<std::string, unsigned int>> state_requests;
+};
+
+class TestModeManagerRequests : public ::testing::Test
+{
+protected:
+  void SetUp() override
+  {
+    const std::string parameter = "modelfile:=" + MODE_FILE_RULES;
+    const char * args[] = {"test_mode_manager", "--ros-args", "-p", parameter.c_str()};
+    rclcpp::init(4, args);
+    manager = std::make_shared<TestableModeManager>();
+  }
+
+  void TearDown() override
+  {
+    manager.reset();
+    rclcpp::shutdown();
+  }
+
+  std::shared_ptr<TestableModeManager> manager;
+};
+
+TEST_F(TestModeManagerRequests, state_request_start_state) {
+  // Request different modes before sending state transitions.
+  ASSERT_TRUE(manager->change_mode("system", "AA"));
+  ASSERT_TRUE(manager->change_mode("system", "BB"));
+  ASSERT_TRUE(manager->change_mode("part0", "FOO"));
+  ASSERT_TRUE(manager->change_mode("part0", "BAR"));
+
+  auto system_sub = manager->create_subscription<TransitionEvent>(
+    "system/transition_request_info", 1, [](TransitionEvent::ConstSharedPtr) {});
+  auto part_sub = manager->create_subscription<TransitionEvent>(
+    "part0/transition_request_info", 1, [](TransitionEvent::ConstSharedPtr) {});
+
+  const auto deadline = std::chrono::steady_clock::now() + 5s;
+  while (system_sub->get_publisher_count() == 0 || part_sub->get_publisher_count() == 0) {
+    ASSERT_LT(std::chrono::steady_clock::now(), deadline);
+    std::this_thread::sleep_for(10ms);
+  }
+
+  ASSERT_TRUE(manager->change_state("system", Transition::TRANSITION_DEACTIVATE, false));
+  manager->change_part_state("part0", Transition::TRANSITION_DEACTIVATE);
+
+  const auto context = manager->get_node_base_interface()->get_context();
+  TransitionEvent system_event;
+  ASSERT_TRUE(rclcpp::wait_for_message(system_event, system_sub, context, 5s));
+  EXPECT_EQ(State::PRIMARY_STATE_ACTIVE, system_event.start_state.id);
+  EXPECT_EQ("active", system_event.start_state.label);
+
+  TransitionEvent part_event;
+  ASSERT_TRUE(rclcpp::wait_for_message(part_event, part_sub, context, 5s));
+  EXPECT_EQ(State::PRIMARY_STATE_ACTIVE, part_event.start_state.id);
+  EXPECT_EQ("active", part_event.start_state.label);
+}
+
+TEST_F(TestModeManagerRequests, rule_deactivates_only_active_or_activating_system) {
+  auto inference = manager->inference();
+  inference->update_target("system", StateAndMode(State::PRIMARY_STATE_ACTIVE, "AA"));
+  inference->update("part1", StateAndMode(State::PRIMARY_STATE_INACTIVE, ""));
+  inference->update("part0", StateAndMode(State::TRANSITION_STATE_ERRORPROCESSING, ""));
+
+  ASSERT_EQ(State::TRANSITION_STATE_ERRORPROCESSING, inference->infer("system").state);
+  manager->handle_system_deviation("test");
+  EXPECT_TRUE(manager->state_requests.empty());
+
+  inference->update("part0", StateAndMode(State::PRIMARY_STATE_ACTIVE, "FOO"));
+
+  ASSERT_EQ(State::TRANSITION_STATE_ACTIVATING, inference->infer("system").state);
+  manager->handle_system_deviation("test");
+  ASSERT_EQ(1u, manager->state_requests.size());
+  EXPECT_EQ("system", manager->state_requests.front().first);
+  EXPECT_EQ(Transition::TRANSITION_DEACTIVATE, manager->state_requests.front().second);
 }

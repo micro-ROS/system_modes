@@ -1,0 +1,20 @@
+# Copyright (c) 2026 - for information on the respective copyright owner
+# see the NOTICE file and/or the repository https://github.com/microros/system_modes
+# SPDX-License-Identifier: Apache-2.0
+---
+assembly:
+  ros__parameters:
+    type: system
+    modes:
+      __DEFAULT__:
+        robot/controller: inactive
+      RUNNING:
+        robot/controller: active.FAST
+
+robot/controller:
+  ros__parameters:
+    type: node
+    modes:
+      __DEFAULT__:
+        ros__parameters:
+          speed: 1.0

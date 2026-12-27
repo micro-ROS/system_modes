@@ -6,7 +6,6 @@
 [![License](https://img.shields.io/badge/License-Apache%202-blue.svg)](https://github.com/micro-ROS/system_modes/blob/master/LICENSE)
 [![Build status](https://build.ros2.org/job/Hdev__system_modes__ubuntu_jammy_amd64/badge/icon?subject=Build%20farm%3A%20Humble)](https://build.ros2.org/job/Hdev__system_modes__ubuntu_jammy_amd64/)
 [![Build status](https://build.ros2.org/job/Jdev__system_modes__ubuntu_noble_amd64/badge/icon?subject=Build%20farm%3A%20Jazzy)](https://build.ros2.org/job/Jdev__system_modes__ubuntu_noble_amd64/)
-[![Build status](https://build.ros2.org/job/Kdev__system_modes__ubuntu_noble_amd64/badge/icon?subject=Build%20farm%3A%20Kilted)](https://build.ros2.org/job/Kdev__system_modes__ubuntu_noble_amd64/)
 [![Build status](https://build.ros2.org/job/Ldev__system_modes__ubuntu_resolute_amd64/badge/icon?subject=Build%20farm%3A%20Lyrical)](https://build.ros2.org/job/Ldev__system_modes__ubuntu_resolute_amd64/)
 [![Build status](https://github.com/micro-ROS/system_modes/actions/workflows/ci.yaml/badge.svg)](https://github.com/micro-ROS/system_modes/actions/workflows/ci.yaml)
 [![Code coverage](https://codecov.io/gh/micro-ROS/system_modes/branch/master/graph/badge.svg)](https://codecov.io/gh/micro-ROS/system_modes)

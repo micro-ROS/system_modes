@@ -13,6 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 #include <chrono>
+#include <exception>
 #include <memory>
 #include <string>
 #include <thread>
@@ -115,7 +116,13 @@ int main(int argc, char * argv[])
   setvbuf(stdout, NULL, _IONBF, BUFSIZ);
   rclcpp::init(argc, argv);
 
-  manager = std::make_shared<ModeManager>();
+  try {
+    manager = std::make_shared<ModeManager>();
+  } catch (const std::exception & error) {
+    RCLCPP_ERROR(rclcpp::get_logger("mode_manager"), "%s", error.what());
+    rclcpp::shutdown();
+    return 1;
+  }
 
   vector<shared_ptr<rclcpp::Subscription<TransitionEvent>>>
   state_sub_;

@@ -20,6 +20,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -50,6 +51,27 @@ ModeInference::ModeInference(const string & model_path)
   nodes_target_mutex_(), systems_target_mutex_()
 {
   this->read_modes_from_model(model_path);
+
+  // Resolve references after reading the entire model, including forward references.
+  for (const auto & system : systems_) {
+    for (const auto & mode : modes_.at(system.first)) {
+      for (const auto & part : mode.second->get_parts()) {
+        const auto part_modes = modes_.find(part);
+        const auto context = "System '" + system.first + "', mode '" + mode.first + "': ";
+        if (nodes_.count(part) == 0 && systems_.count(part) == 0) {
+          throw std::invalid_argument(context + "unknown part '" + part + "'");
+        }
+
+        const auto target = mode.second->get_part_mode(part);
+        if (target.state == State::PRIMARY_STATE_ACTIVE &&
+          (part_modes == modes_.end() || part_modes->second.count(target.mode) == 0))
+        {
+          throw std::invalid_argument(
+                  context + "unknown mode '" + target.mode + "' for part '" + part + "'");
+        }
+      }
+    }
+  }
 }
 
 void

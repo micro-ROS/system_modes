@@ -33,9 +33,13 @@ protected:
     rclcpp::init(0, nullptr);
   }
 
+  static void TearDownTestCase()
+  {
+    rclcpp::shutdown();
+  }
+
   void SetUp()
   {
-    rclcpp::executors::SingleThreadedExecutor exe;
     my_node = std::make_shared<rclcpp::Node>("testobserver");
     observer = new ModeObserver(my_node);
   }

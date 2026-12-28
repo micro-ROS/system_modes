@@ -49,6 +49,14 @@ TEST(TestModeFilesParse, parsing) {
   EXPECT_EQ(3u, inference->get_all_parts().size());
 }
 
+TEST(TestModeFilesParse, rejects_unknown_part_reference) {
+  EXPECT_THROW(ModeInference{MODE_FILE_UNKNOWN_PART}, std::invalid_argument);
+}
+
+TEST(TestModeFilesParse, rejects_unknown_mode_reference) {
+  EXPECT_THROW(ModeInference{MODE_FILE_UNKNOWN_MODE}, std::invalid_argument);
+}
+
 TEST(TestModeFilesParse, initialization) {
   ModeInference * inference;
 

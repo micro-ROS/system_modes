@@ -20,7 +20,7 @@ actuation:
       PERFORMANCE:
         drive_base: active.FAST
         left/manipulator: active.STRONG
-        right/manipulsator: active.STRONG
+        right/manipulator: active.STRONG
 
 left/manipulator:
   ros__parameters:

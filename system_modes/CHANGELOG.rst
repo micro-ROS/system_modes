@@ -2,6 +2,14 @@
 Changelog for package system_modes
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+0.11.0 (2026-12-28)
+-------------------
+* Fix inference for nested systems and add regression coverage (`#114 <https://github.com/micro-ROS/system_modes/pull/114>`_).
+* Validate mode and part references at startup and report configuration errors (`#117 <https://github.com/micro-ROS/system_modes/pull/117>`_).
+* Correct transition request start states, track successive mode changes, and fix rule-triggered deactivation (`#114 <https://github.com/micro-ROS/system_modes/pull/114>`_).
+* Document known issues and update the quality declaration to Level 4 (`#113 <https://github.com/micro-ROS/system_modes/pull/113>`_).
+* Shut down rclcpp during test teardown (`#116 <https://github.com/micro-ROS/system_modes/pull/116>`_).
+
 0.10.0 (2026-12-17)
 -------------------
 * Replace ament_target_dependencies, removed in Lyrical, with target_link_libraries (`#103 <https://github.com/micro-ROS/system_modes/issues/103>`_)

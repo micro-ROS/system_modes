@@ -2,6 +2,10 @@
 Changelog for package launch_system_modes
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+0.11.0 (2026-12-28)
+-------------------
+* Reuse the standard launch loggers and share the service wait timeout between node and system actions (`#114 <https://github.com/micro-ROS/system_modes/pull/114>`_).
+
 0.10.0 (2026-12-17)
 -------------------
 * Drop unused osrf_pycommon dependency, removed from Rolling; declare launch_ros and lifecycle_msgs; fix setup.py version and install_requires (`#106 <https://github.com/micro-ROS/system_modes/issues/106>`_)

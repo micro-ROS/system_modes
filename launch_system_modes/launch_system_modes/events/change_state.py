@@ -17,9 +17,12 @@
 from typing import Callable
 
 from launch.event import Event
+import launch.logging
 
 if False:
     from ..actions import System  # noqa: F401
+
+_logger = launch.logging.get_logger(__name__)
 
 
 class ChangeState(Event):
@@ -44,11 +47,11 @@ class ChangeState(Event):
         self.__system_part_matcher = system_part_matcher
         self.__transition_id = transition_id
         if transition_id == 1:
-            print('ChangeState event initialized for transition: configure')
+            _logger.debug('ChangeState event initialized for transition: configure')
         elif transition_id == 3:
-            print('ChangeState event initialized for transition: activate')
+            _logger.debug('ChangeState event initialized for transition: activate')
         else:
-            print('ChangeState event initialized for transition: ' + str(transition_id))
+            _logger.debug('ChangeState event initialized for transition: ' + str(transition_id))
 
     @property
     def system_part_matcher(self) -> Callable[['System'], bool]:

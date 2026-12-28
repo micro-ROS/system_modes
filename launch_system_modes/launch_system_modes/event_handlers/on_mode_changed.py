@@ -23,10 +23,13 @@ from typing import Union
 from launch.event import Event
 from launch.event_handler import EventHandler
 from launch.launch_description_entity import LaunchDescriptionEntity
+import launch.logging
 from launch.some_substitutions_type import SomeSubstitutionsType
 
 from ..actions import SystemPart
 from ..events import ModeChanged
+
+_logger = launch.logging.get_logger(__name__)
 
 
 class OnModeChanged(EventHandler):
@@ -71,9 +74,9 @@ class OnModeChanged(EventHandler):
         )
         self.__goal_mode = goal_mode
         self.__target_system_part = target_system_part
-        print('OnModeChanged event handler initialized for part "'
-              + self.__target_system_part.get_name()
-              + '" and mode: ' + self.__goal_mode)
+        _logger.debug('OnModeChanged event handler initialized for part "'
+                      + self.__target_system_part.get_name()
+                      + '" and mode: ' + self.__goal_mode)
 
     @property
     def handler_description(self) -> Text:

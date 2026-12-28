@@ -23,10 +23,13 @@ from typing import Union
 from launch.event import Event
 from launch.event_handler import EventHandler
 from launch.launch_description_entity import LaunchDescriptionEntity
+import launch.logging
 from launch.some_substitutions_type import SomeSubstitutionsType
 
 from ..actions import System
 from ..events import StateTransition
+
+_logger = launch.logging.get_logger(__name__)
 
 
 class OnStateTransition(EventHandler):
@@ -82,9 +85,9 @@ class OnStateTransition(EventHandler):
             entities=entities,
             **kwargs
         )
-        print('OnStateTransition event handler initialized for part "'
-              + target_system_part.get_name()
-              + '" and target state: ' + goal_state)
+        _logger.debug('OnStateTransition event handler initialized for part "'
+                      + target_system_part.get_name()
+                      + '" and target state: ' + goal_state)
 
     @property
     def handler_description(self) -> Text:

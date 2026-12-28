@@ -17,11 +17,14 @@
 from typing import Text
 
 from launch.event import Event
+import launch.logging
 
 import lifecycle_msgs.msg
 
 if False:
     from ..actions import System  # noqa: F401
+
+_logger = launch.logging.get_logger(__name__)
 
 
 class StateTransition(Event):
@@ -47,7 +50,7 @@ class StateTransition(Event):
         self.__transition = msg.transition.label
         self.__start_state = msg.start_state.label
         self.__goal_state = msg.goal_state.label
-        print('StateTransition event initialized for: ' + self.__transition)
+        _logger.debug('StateTransition event initialized for: ' + self.__transition)
 
     @property
     def action(self) -> 'System':

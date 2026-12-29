@@ -47,7 +47,18 @@ class TestableModeManager : public ModeManager
 {
 public:
   using ModeManager::change_mode;
-  using ModeManager::change_part_state;
+
+  void change_part_state(const std::string & part, unsigned int transition) override
+  {
+    part_state_requests.emplace_back(part, transition);
+    ModeManager::change_part_state(part, transition);
+  }
+
+  void change_part_mode(const std::string & part, const std::string & mode) override
+  {
+    part_mode_requests.emplace_back(part, mode);
+    ModeManager::change_part_mode(part, mode);
+  }
 
   bool change_state(
     const std::string & part, unsigned int transition, bool transitive = true) override
@@ -57,6 +68,8 @@ public:
   }
 
   std::vector<std::pair<std::string, unsigned int>> state_requests;
+  std::vector<std::pair<std::string, unsigned int>> part_state_requests;
+  std::vector<std::pair<std::string, std::string>> part_mode_requests;
 };
 
 class TestModeManagerRequests : public ::testing::Test
@@ -64,7 +77,7 @@ class TestModeManagerRequests : public ::testing::Test
 protected:
   void SetUp() override
   {
-    const std::string parameter = "modelfile:=" + MODE_FILE_RULES;
+    const std::string parameter = "modelfile:=" + modelfile();
     const char * args[] = {"test_mode_manager", "--ros-args", "-p", parameter.c_str()};
     rclcpp::init(4, args);
     manager = std::make_shared<TestableModeManager>();
@@ -76,7 +89,15 @@ protected:
     rclcpp::shutdown();
   }
 
+  virtual std::string modelfile() const {return MODE_FILE_RULES;}
+
   std::shared_ptr<TestableModeManager> manager;
+};
+
+class TestModeManagerNestedRequests : public TestModeManagerRequests
+{
+protected:
+  std::string modelfile() const override {return MODE_FILE_NESTED;}
 };
 
 TEST_F(TestModeManagerRequests, state_request_start_state) {
@@ -129,4 +150,17 @@ TEST_F(TestModeManagerRequests, rule_deactivates_only_active_or_activating_syste
   ASSERT_EQ(1u, manager->state_requests.size());
   EXPECT_EQ("system", manager->state_requests.front().first);
   EXPECT_EQ(Transition::TRANSITION_DEACTIVATE, manager->state_requests.front().second);
+}
+
+TEST_F(TestModeManagerNestedRequests, mode_change_requests_only_mode_of_sub_system) {
+  ASSERT_TRUE(manager->change_mode("robot", "HEAVY"));
+
+  // The activation of a sub-system would request its default mode
+  const std::vector<std::pair<std::string, unsigned int>> state_requests =
+  {{"part2", Transition::TRANSITION_ACTIVATE}};
+  EXPECT_EQ(state_requests, manager->part_state_requests);
+
+  const std::vector<std::pair<std::string, std::string>> mode_requests =
+  {{"part2", "STRONG"}, {"system", "AA"}};
+  EXPECT_EQ(mode_requests, manager->part_mode_requests);
 }

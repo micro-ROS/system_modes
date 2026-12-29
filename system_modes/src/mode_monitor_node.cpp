@@ -14,6 +14,7 @@
 // limitations under the License.
 #include <chrono>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <thread>
 #include <vector>
@@ -41,7 +42,6 @@ using std::make_shared;
 using std::invalid_argument;
 
 using system_modes::ModeMonitor;
-using system_modes::DEFAULT_MODE;
 using system_modes::StateAndMode;
 using system_modes_msgs::msg::ModeEvent;
 using lifecycle_msgs::msg::State;
@@ -63,7 +63,13 @@ void mode_change_callback(
   const ModeEvent::SharedPtr msg,
   const string & node_name)
 {
-  monitor->inference()->update_state(node_name, State::PRIMARY_STATE_ACTIVE);
+  try {
+    // A mode event can arrive after the node was deactivated, so it must not
+    // override a known state.
+    monitor->inference()->get(node_name);
+  } catch (const std::runtime_error &) {
+    monitor->inference()->update_state(node_name, State::PRIMARY_STATE_ACTIVE);
+  }
   monitor->inference()->update_mode(node_name, msg->goal_mode.label);
 }
 
@@ -71,15 +77,7 @@ void transition_request_callback(
   const TransitionEvent::SharedPtr msg,
   const string & node_name)
 {
-  if (msg->goal_state.id != State::PRIMARY_STATE_ACTIVE) {
-    monitor->inference()->update_target(
-      node_name,
-      StateAndMode(msg->goal_state.id, ""));
-  } else {
-    monitor->inference()->update_target(
-      node_name,
-      StateAndMode(msg->goal_state.id, DEFAULT_MODE));
-  }
+  monitor->inference()->update_target(node_name, StateAndMode(msg->goal_state.id, ""));
 }
 
 void mode_request_callback(

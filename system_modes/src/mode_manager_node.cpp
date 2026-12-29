@@ -15,6 +15,7 @@
 #include <chrono>
 #include <exception>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <thread>
 #include <vector>
@@ -38,7 +39,6 @@ using std::make_pair;
 using std::shared_ptr;
 
 using system_modes::ModeManager;
-using system_modes::DEFAULT_MODE;
 using system_modes::StateAndMode;
 using system_modes_msgs::msg::ModeEvent;
 
@@ -62,7 +62,13 @@ void mode_change_callback(
   const ModeEvent::SharedPtr msg,
   const string & node_name)
 {
-  manager->inference()->update_state(node_name, State::PRIMARY_STATE_ACTIVE);
+  try {
+    // A mode event can arrive after the node was deactivated, so it must not
+    // override a known state.
+    manager->inference()->get(node_name);
+  } catch (const std::runtime_error &) {
+    manager->inference()->update_state(node_name, State::PRIMARY_STATE_ACTIVE);
+  }
   manager->inference()->update_mode(node_name, msg->goal_mode.label.c_str());
   manager->handle_system_deviation("mode change");
 }
@@ -71,15 +77,7 @@ void transition_request_callback(
   const TransitionEvent::SharedPtr msg,
   const string & node_name)
 {
-  if (msg->goal_state.id != State::PRIMARY_STATE_ACTIVE) {
-    manager->inference()->update_target(
-      node_name,
-      StateAndMode(msg->goal_state.id, ""));
-  } else {
-    manager->inference()->update_target(
-      node_name,
-      StateAndMode(msg->goal_state.id, DEFAULT_MODE));
-  }
+  manager->inference()->update_target(node_name, StateAndMode(msg->goal_state.id, ""));
 }
 
 void mode_request_callback(

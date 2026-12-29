@@ -1,0 +1,238 @@
+import os
+import re
+import time
+import unittest
+
+import launch_ros.actions
+import launch_testing.actions
+import rclpy
+
+from launch import LaunchDescription
+from lifecycle_msgs.msg import State, TransitionEvent
+from lifecycle_msgs.srv import GetState
+from rcl_interfaces.msg import ParameterEvent
+from rclpy.parameter import Parameter
+from rclpy.qos import qos_profile_parameter_events
+from system_modes_msgs.msg import ModeEvent
+from system_modes_msgs.srv import GetMode
+
+# Two-level hierarchy, in which all modes of a node differ in their parameters.
+MODELFILE = '@MODE_FILE_NESTED@'
+
+INACTIVE = State.PRIMARY_STATE_INACTIVE
+ACTIVE = State.PRIMARY_STATE_ACTIVE
+
+# Time between two messages, so that they are handled in the order they are sent
+GAP = 0.2
+# The mode manager infers and publishes mode changes once per second
+INFERENCE_PERIOD = 1.0
+
+
+def generate_test_description():
+    os.environ['RCUTILS_CONSOLE_OUTPUT_FORMAT'] = '{message}'
+
+    mode_manager = launch_ros.actions.Node(
+        package='system_modes',
+        executable='mode_manager',
+        output='screen',
+        parameters=[{'modelfile': MODELFILE}])
+
+    mode_monitor = launch_ros.actions.Node(
+        package='system_modes',
+        executable='mode_monitor',
+        output='screen',
+        parameters=[{'modelfile': MODELFILE}, {'debug': True}, {'rate': 100}])
+
+    launch_description = LaunchDescription()
+    launch_description.add_action(mode_manager)
+    launch_description.add_action(mode_monitor)
+    launch_description.add_action(launch_testing.actions.ReadyToTest())
+
+    return launch_description, locals()
+
+
+class TestRequestOrder(unittest.TestCase):
+    """
+    Check the state and mode reported by manager and monitor.
+
+    The test takes the role of the nodes and of the requesting mode manager, so it
+    controls the order in which manager and monitor receive the messages.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        rclpy.init()
+        cls.node = rclpy.create_node('request_order_test')
+        cls.mode_events = []
+        cls.pubs = {}
+        for part in ['robot', 'system', 'part0', 'part1', 'part2']:
+            for topic, msg_type in [
+                ('transition_request_info', TransitionEvent), ('mode_request_info', ModeEvent),
+                ('transition_event', TransitionEvent), ('mode_event', ModeEvent)
+            ]:
+                if topic.endswith('_event') and not part.startswith('part'):
+                    continue  # only published by the mode manager
+                name = '/%s/%s' % (part, topic)
+                cls.pubs[name] = cls.node.create_publisher(msg_type, name, 10)
+        cls.pubs['/parameter_events'] = cls.node.create_publisher(
+            ParameterEvent, '/parameter_events', qos_profile_parameter_events)
+        cls.sub = cls.node.create_subscription(
+            ModeEvent, '/part0/mode_event',
+            lambda msg: cls.mode_events.append(msg.goal_mode.label), 10)
+        cls.srvs = {}
+        for system in ['robot', 'system']:
+            cls.srvs[system] = (
+                cls.node.create_client(GetState, '/%s/get_state' % system),
+                cls.node.create_client(GetMode, '/%s/get_mode' % system))
+
+        # Manager and monitor subscribe to all of these topics
+        expected = {'__mode_manager', '__mode_monitor'}
+        assert cls.wait_for(lambda: all(
+            expected <= {i.node_name for i in cls.node.get_subscriptions_info_by_topic(name)}
+            for name in cls.pubs), 15), 'manager or monitor not available'
+        assert cls.wait_for(lambda: all(
+            pub.get_subscription_count() >= 2 for pub in cls.pubs.values()), 15)
+        for clients in cls.srvs.values():
+            assert all(client.wait_for_service(10) for client in clients)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.node.destroy_node()
+        rclpy.shutdown()
+
+    @classmethod
+    def spin(cls, duration):
+        end = time.monotonic() + duration
+        while time.monotonic() < end:
+            rclpy.spin_once(cls.node, timeout_sec=0.02)
+
+    @classmethod
+    def wait_for(cls, condition, timeout):
+        end = time.monotonic() + timeout
+        while not condition():
+            if time.monotonic() > end:
+                return False
+            cls.spin(0.1)
+        return True
+
+    def publish_state(self, part, topic, state):
+        msg = TransitionEvent()
+        msg.goal_state.id = state
+        self.pubs['/%s/%s' % (part, topic)].publish(msg)
+        self.spin(GAP)
+
+    def publish_mode(self, part, topic, mode):
+        msg = ModeEvent()
+        msg.goal_mode.label = mode
+        self.pubs['/%s/%s' % (part, topic)].publish(msg)
+        self.spin(GAP)
+
+    def request_state(self, part, state):
+        self.publish_state(part, 'transition_request_info', state)
+
+    def request_mode(self, part, mode):
+        self.publish_mode(part, 'mode_request_info', mode)
+
+    def set_parameters(self, part, **parameters):
+        self.pubs['/parameter_events'].publish(ParameterEvent(
+            node='/' + part,
+            changed_parameters=[
+                Parameter(name, value=value).to_parameter_msg()
+                for name, value in parameters.items()]))
+        self.spin(GAP)
+
+    def set_node(self, part, state, **parameters):
+        """Let a node reach a state and a parametrization."""
+        self.set_parameters(part, **parameters)
+        self.publish_state(part, 'transition_event', state)
+
+    def nodes_in_default(self):
+        self.set_node('part0', INACTIVE, foo=0.1, bar='WARN')
+        self.set_node('part1', ACTIVE, foo=0.1, bar='WARN')
+        self.set_node('part2', ACTIVE, foo=0.1)
+
+    def nodes_in_heavy(self):
+        self.set_node('part0', ACTIVE, foo=0.1, bar='DBG')
+        self.set_node('part1', ACTIVE, foo=0.2, bar='DBG')
+        self.set_node('part2', ACTIVE, foo=0.2)
+
+    def manager_reports(self, system):
+        result = []
+        for client in self.srvs[system]:
+            future = client.call_async(client.srv_type.Request())
+            rclpy.spin_until_future_complete(self.node, future, timeout_sec=5)
+            result.append(future.result())
+        return '%s.%s' % (result[0].current_state.label, result[1].current_mode)
+
+    def monitor_reports(self, mode_monitor, system):
+        output = ''.join(e.text.decode() for e in self.proc_output[mode_monitor])
+        output = re.sub(r'\x1b\[[0-9;]*[a-zA-Z]', '', output)
+        # Columns: part, target state, actual state, target mode, actual mode
+        lines = re.findall(r'^ *%s \|.*\|.*\|.*\|.*\|' % system, output, re.MULTILINE)
+        columns = [c.strip().replace('(*)', '') for c in lines[-1].split('|')]
+        return '%s.%s' % (columns[2], columns[4])
+
+    def check(self, mode_monitor, **expected):
+        """Expect manager and monitor to settle at the given state and mode."""
+        def reported():
+            return {
+                'manager': {s: self.manager_reports(s) for s in expected},
+                'monitor': {s: self.monitor_reports(mode_monitor, s) for s in expected}}
+        expected_reports = {'manager': expected, 'monitor': expected}
+        self.wait_for(lambda: reported() == expected_reports, 3 * INFERENCE_PERIOD)
+        self.assertEqual(reported(), expected_reports)
+
+    def request_heavy(self, transition_first):
+        """Request HEAVY of the robot, including the requests to its sub-system."""
+        self.request_state('robot', INACTIVE)
+        self.request_state('system', INACTIVE)
+        self.request_mode('robot', 'HEAVY')
+        if transition_first:
+            self.request_state('system', ACTIVE)
+            self.request_mode('system', 'AA')
+        else:
+            self.request_mode('system', 'AA')
+            self.request_state('system', ACTIVE)
+        self.nodes_in_heavy()
+
+    def test_transition_request_before_mode_request(self, mode_monitor):
+        self.request_heavy(transition_first=True)
+        self.check(mode_monitor, system='active.AA', robot='active.HEAVY')
+
+    def test_mode_request_before_transition_request(self, mode_monitor):
+        self.request_heavy(transition_first=False)
+        self.check(mode_monitor, system='active.AA', robot='active.HEAVY')
+
+    def test_activation_without_mode_request(self, mode_monitor):
+        """A plain activation leads to the default mode, not to a former mode."""
+        self.request_heavy(transition_first=True)
+        self.request_state('system', INACTIVE)
+        self.request_state('system', ACTIVE)
+        self.request_mode('robot', '__DEFAULT__')
+        self.nodes_in_default()
+        self.check(mode_monitor, system='active.__DEFAULT__', robot='active.__DEFAULT__')
+
+    def deactivate_part0(self):
+        """Switch from HEAVY to __DEFAULT__, in which part0 is inactive."""
+        self.mode_events.clear()
+        self.nodes_in_default()
+        self.request_heavy(transition_first=True)
+        self.assertTrue(self.wait_for(lambda: 'FOO' in self.mode_events, 5))
+        self.request_mode('robot', '__DEFAULT__')
+        self.request_mode('system', '__DEFAULT__')
+        self.set_node('part1', ACTIVE, foo=0.1, bar='WARN')
+        self.set_node('part2', ACTIVE, foo=0.1)
+        self.publish_state('part0', 'transition_event', INACTIVE)
+
+    def test_mode_event_after_deactivation(self, mode_monitor):
+        """A late mode event does not make an inactive node active."""
+        self.deactivate_part0()
+        self.publish_mode('part0', 'mode_event', 'FOO')
+        self.check(mode_monitor, system='active.__DEFAULT__', robot='active.__DEFAULT__')
+
+    def test_parameter_change_after_deactivation(self, mode_monitor):
+        """Parameters that match a mode do not make an inactive node active."""
+        self.deactivate_part0()
+        self.set_parameters('part0', foo=0.1, bar='WARN')
+        self.spin(2 * INFERENCE_PERIOD)
+        self.check(mode_monitor, system='active.__DEFAULT__', robot='active.__DEFAULT__')

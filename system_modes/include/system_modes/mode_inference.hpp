@@ -60,6 +60,14 @@ public:
   virtual void update_state(const std::string &, unsigned int);
   virtual void update_mode(const std::string &, const std::string &);
   virtual void update_param(const std::string &, rclcpp::Parameter &);
+
+  /**
+   * Updates the target state and mode of a system or node
+   *
+   * An active target without a mode keeps the mode of a target that is already
+   * active and is the default mode otherwise. So the resulting target does not
+   * depend on the order of an activation request and a mode request.
+   */
   virtual void update_target(const std::string &, StateAndMode);
 
   virtual StateAndMode get(const std::string & part) const;

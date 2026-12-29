@@ -54,7 +54,7 @@ void transition_callback(
   const TransitionEvent::SharedPtr msg,
   const string & node_name)
 {
-  manager->inference()->update_state(node_name, msg->goal_state.id);
+  manager->observe_state(node_name, msg->goal_state.id);
   manager->handle_system_deviation("transition");
 }
 
@@ -94,15 +94,15 @@ parameter_event_callback(const ParameterEvent::SharedPtr event)
 {
   for (auto p : event->new_parameters) {
     auto param = rclcpp::Parameter::from_parameter_msg(p);
-    manager->inference()->update_param(event->node, param);
+    manager->observe_parameter(event->node, param);
   }
   for (auto p : event->changed_parameters) {
     auto param = rclcpp::Parameter::from_parameter_msg(p);
-    manager->inference()->update_param(event->node, param);
+    manager->observe_parameter(event->node, param);
   }
   for (auto p : event->deleted_parameters) {
     auto param = rclcpp::Parameter::from_parameter_msg(p);
-    manager->inference()->update_param(event->node, param);
+    manager->observe_parameter(event->node, param);
   }
   manager->handle_system_deviation("parameter event");
 }

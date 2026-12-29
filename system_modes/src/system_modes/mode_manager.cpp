@@ -24,6 +24,8 @@
 #include <iostream>
 #include <algorithm>
 #include <functional>
+#include <future>
+#include <set>
 
 #include <lifecycle_msgs/msg/state.hpp>
 #include <lifecycle_msgs/msg/transition.hpp>
@@ -39,6 +41,7 @@ using std::placeholders::_1;
 using std::placeholders::_2;
 using std::placeholders::_3;
 
+using rcl_interfaces::srv::GetParameters;
 using lifecycle_msgs::msg::State;
 using lifecycle_msgs::msg::Transition;
 using lifecycle_msgs::msg::TransitionEvent;
@@ -55,6 +58,33 @@ using namespace std::chrono_literals;
 
 namespace system_modes
 {
+namespace
+{
+
+template<typename Service, typename Callback>
+std::function<bool()> poll_response(
+  const std::shared_ptr<rclcpp::Client<Service>> & client,
+  const std::shared_ptr<typename Service::Request> & request,
+  Callback callback)
+{
+  auto pending = client->async_send_request(request);
+  auto future = pending.future.share();
+  const auto deadline = std::chrono::steady_clock::now() + 2s;
+  return [client, future, id = pending.request_id, deadline, callback]() {
+           if (future.wait_for(0s) == std::future_status::ready) {
+             callback(future.get());
+             return true;
+           }
+           if (std::chrono::steady_clock::now() >= deadline) {
+             client->remove_pending_request(id);
+             callback(nullptr);
+             return true;
+           }
+           return false;
+         };
+}
+
+}  // namespace
 
 ModeManager::ModeManager()
 : Node("__mode_manager"),
@@ -97,6 +127,7 @@ ModeManager::ModeManager()
   transition_timer_ = this->create_wall_timer(
     1s,
     [this]() {
+      this->read_initial_observations();
       this->publish_transitions();
     });
 }
@@ -179,13 +210,15 @@ ModeManager::add_system(const std::string & system)
 
   // Lifecycle transition publisher
   topic_name = system + "/transition_event";
-  this->transition_pub_[system] = this->create_publisher<TransitionEvent>(topic_name, 1);
+  this->transition_pub_[system] = this->create_publisher<TransitionEvent>(
+    topic_name, rclcpp::QoS(1).transient_local());
   topic_name = system + "/transition_request_info";
   this->state_request_pub_[system] = this->create_publisher<TransitionEvent>(topic_name, 1);
 
   // Mode transition publisher
   topic_name = system + "/mode_event";
-  this->mode_transition_pub_[system] = this->create_publisher<ModeEvent>(topic_name, 1);
+  this->mode_transition_pub_[system] = this->create_publisher<ModeEvent>(
+    topic_name, rclcpp::QoS(1).transient_local());
   topic_name = system + "/mode_request_info";
   this->mode_request_pub_[system] = this->create_publisher<ModeEvent>(topic_name, 1);
 }
@@ -236,15 +269,105 @@ ModeManager::add_node(const std::string & node)
     this->get_node_services_interface(),
     node);
 
+  auto & observation = initial_observations_[node];
+  observation.state_client = this->create_client<GetState>(node + "/get_state");
+  observation.parameter_client = this->create_client<GetParameters>(node + "/get_parameters");
+  std::set<std::string> parameter_names;
+  for (const auto & mode : mode_inference_->get_available_modes(node)) {
+    const auto names = mode_inference_->get_mode(node, mode)->get_parameter_names();
+    parameter_names.insert(names.begin(), names.end());
+  }
+  observation.parameter_names.assign(parameter_names.begin(), parameter_names.end());
+
   // State request publisher
   topic_name = node + "/transition_request_info";
   this->state_request_pub_[node] = this->create_publisher<TransitionEvent>(topic_name, 1);
 
   // Mode request publisher
   topic_name = node + "/mode_event";
-  this->mode_transition_pub_[node] = this->create_publisher<ModeEvent>(topic_name, 1);
+  this->mode_transition_pub_[node] = this->create_publisher<ModeEvent>(
+    topic_name, rclcpp::QoS(1).transient_local());
   topic_name = node + "/mode_request_info";
   this->mode_request_pub_[node] = this->create_publisher<ModeEvent>(topic_name, 1);
+}
+
+void
+ModeManager::observe_state(const std::string & node, unsigned int state)
+{
+  initial_observations_.at(node).state_received = true;
+  mode_inference_->update_state(node, state);
+}
+
+void
+ModeManager::observe_parameter(const std::string & node, rclcpp::Parameter & parameter)
+{
+  const auto first = node.find_first_not_of('/');
+  if (first == std::string::npos) {
+    return;
+  }
+  const auto part = node.substr(first);
+  const auto it = initial_observations_.find(part);
+  if (it != initial_observations_.end()) {
+    auto & observation = it->second;
+    if (std::binary_search(
+        observation.parameter_names.begin(), observation.parameter_names.end(),
+        parameter.get_name()))
+    {
+      ++observation.parameter_revision;
+      mode_inference_->update_param(part, parameter);
+    }
+  }
+}
+
+void
+ModeManager::read_initial_observations()
+{
+  for (auto & entry : initial_observations_) {
+    const auto & node = entry.first;
+    auto & observation = entry.second;
+    if (observation.poll_state) {
+      if (observation.poll_state()) {
+        observation.poll_state = {};
+      }
+    } else if (!observation.state_received && observation.state_client->service_is_ready()) {
+      observation.poll_state = poll_response(
+        observation.state_client, std::make_shared<GetState::Request>(),
+        [this, node, &observation](GetState::Response::SharedPtr response) {
+          if (response && !observation.state_received) {
+            observe_state(node, response->current_state.id);
+          }
+        });
+    }
+
+    if (observation.poll_parameters) {
+      if (observation.poll_parameters()) {
+        observation.poll_parameters = {};
+      }
+    }
+    if (!observation.poll_parameters && !observation.parameters_received &&
+      observation.parameter_client->service_is_ready())
+    {
+      auto request = std::make_shared<GetParameters::Request>();
+      request->names = observation.parameter_names;
+      observation.poll_parameters = poll_response(
+        observation.parameter_client, request,
+        [this, node, &observation, revision = observation.parameter_revision](
+          GetParameters::Response::SharedPtr response)
+        {
+          if (!response || response->values.size() != observation.parameter_names.size() ||
+          revision != observation.parameter_revision)
+          {
+            return;
+          }
+          for (size_t i = 0; i < response->values.size(); ++i) {
+            rclcpp::Parameter parameter(
+              observation.parameter_names[i], rclcpp::ParameterValue(response->values[i]));
+            mode_inference_->update_param(node, parameter);
+          }
+          observation.parameters_received = true;
+        });
+    }
+  }
 }
 
 void

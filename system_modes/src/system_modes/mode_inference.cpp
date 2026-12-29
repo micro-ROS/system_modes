@@ -16,6 +16,7 @@
 
 #include <rcl_yaml_param_parser/parser.h>
 
+#include <algorithm>
 #include <shared_mutex>
 #include <map>
 #include <memory>
@@ -249,25 +250,44 @@ ModeInference::infer_system(const string & part)
             "', missing default mode.");
   }
 
-  // If we don't know the target state/mode, we can hardly infer anything
   std::shared_lock<shared_mutex> stlock(this->systems_target_mutex_);
   auto stateAndModeTarget = this->systems_target_.find(part);
-  if (stateAndModeTarget == this->systems_target_.end() || stateAndModeTarget->first.empty()) {
-    for (auto itspart : default_mode->get_parts()) {
-      auto stateAndMode = this->get_or_infer(itspart);
-
-      // error-processing?
-      if (stateAndMode.state == State::TRANSITION_STATE_ERRORPROCESSING) {
-        this->systems_[part] = StateAndMode(State::TRANSITION_STATE_ERRORPROCESSING, "");
-
+  if (stateAndModeTarget == this->systems_target_.end() ||
+    (stateAndModeTarget->second.state != State::PRIMARY_STATE_ACTIVE &&
+    stateAndModeTarget->second.state != State::PRIMARY_STATE_INACTIVE))
+  {
+    StatesMap observed;
+    const auto parts = default_mode->get_parts();
+    for (const auto & child : parts) {
+      auto actual = get_or_infer(child);
+      if (actual.state == State::TRANSITION_STATE_ERRORPROCESSING) {
         return StateAndMode(State::TRANSITION_STATE_ERRORPROCESSING, "");
       }
+      observed.emplace(child, std::move(actual));
+    }
 
-      // all parts of same state?
-      if (state == 0) {
-        state = stateAndMode.state;
-      } else if (state != stateAndMode.state) {
-        // not the same, we can't say anything
+    // After a restart there is no target. Match the observed configuration
+    // against the model, including modes containing inactive parts.
+    for (const auto & entry : modes_.at(part)) {
+      if (observed.empty() || entry.second->get_parts().size() != observed.size()) {
+        continue;
+      }
+      const auto matches = [&entry](const StatesMap::value_type & child) {
+          const auto & actual = child.second;
+          const auto expected = entry.second->get_part_mode(child.first);
+          return actual == expected ||
+                 (expected.state == State::PRIMARY_STATE_INACTIVE &&
+                 actual.state == State::PRIMARY_STATE_UNCONFIGURED);
+        };
+      if (std::all_of(observed.begin(), observed.end(), matches)) {
+        return StateAndMode(State::PRIMARY_STATE_ACTIVE, entry.first);
+      }
+    }
+
+    for (const auto & child : observed) {
+      if (state == State::PRIMARY_STATE_UNKNOWN) {
+        state = child.second.state;
+      } else if (state != child.second.state) {
         throw std::runtime_error(
                 "Inconsistent information about parts of the system '" + part +
                 "', inference failed.");

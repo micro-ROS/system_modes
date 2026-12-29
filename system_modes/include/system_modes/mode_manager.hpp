@@ -14,14 +14,18 @@
 // limitations under the License.
 #pragma once
 
+#include <functional>
 #include <map>
 #include <string>
 #include <memory>
 #include <utility>
+#include <vector>
 
 #include <rclcpp/rclcpp.hpp>
 #include <rclcpp/node.hpp>
 #include <rclcpp/publisher.hpp>
+
+#include <rcl_interfaces/srv/get_parameters.hpp>
 
 #include <lifecycle_msgs/srv/change_state.hpp>
 #include <lifecycle_msgs/srv/get_state.hpp>
@@ -45,6 +49,8 @@ public:
   ModeManager(const ModeManager &) = delete;
 
   std::shared_ptr<ModeInference> inference();
+  void observe_state(const std::string &, unsigned int);
+  void observe_parameter(const std::string &, rclcpp::Parameter &);
   virtual void handle_system_deviation(const std::string & reason);
 
   virtual ~ModeManager() = default;
@@ -95,6 +101,21 @@ protected:
   virtual void publish_transitions();
 
 private:
+  struct InitialObservation
+  {
+    rclcpp::Client<lifecycle_msgs::srv::GetState>::SharedPtr state_client;
+    rclcpp::Client<rcl_interfaces::srv::GetParameters>::SharedPtr parameter_client;
+    std::vector<std::string> parameter_names;
+    bool state_received = false;
+    bool parameters_received = false;
+    size_t parameter_revision = 0;
+    std::function<bool()> poll_state;
+    std::function<bool()> poll_parameters;
+  };
+
+  void read_initial_observations();
+  std::map<std::string, InitialObservation> initial_observations_;
+
   std::shared_ptr<ModeInference> mode_inference_;
   std::shared_ptr<ModeHandling> mode_handling_;
   rclcpp::TimerBase::SharedPtr periodic_timer_;

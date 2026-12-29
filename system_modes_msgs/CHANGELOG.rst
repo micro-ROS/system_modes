@@ -2,6 +2,10 @@
 Changelog for package system_modes_msgs
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+0.11.1 (2026-12-29)
+-------------------
+* No interface changes.
+
 0.11.0 (2026-12-28)
 -------------------
 * No interface changes.

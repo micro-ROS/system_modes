@@ -2,6 +2,13 @@
 Changelog for package system_modes
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+0.11.1 (2026-12-29)
+-------------------
+* Fix the reported state and mode not converging to the requested ones, if the mode manager or monitor receives requests or events in an unexpected order (`#119 <https://github.com/micro-ROS/system_modes/pull/119>`_).
+* Fix sub-systems ending up in their default mode instead of the requested one; on a mode change, the mode manager no longer requests a separate activation of sub-systems (`#120 <https://github.com/micro-ROS/system_modes/pull/120>`_).
+* Add a launch test for the order of requests and events, and unit tests for targets and for the requests to sub-systems (`#119 <https://github.com/micro-ROS/system_modes/pull/119>`_, `#120 <https://github.com/micro-ROS/system_modes/pull/120>`_).
+* Update the feature testing section of the quality declaration.
+
 0.11.0 (2026-12-28)
 -------------------
 * Fix inference for nested systems and add regression coverage (`#114 <https://github.com/micro-ROS/system_modes/pull/114>`_).

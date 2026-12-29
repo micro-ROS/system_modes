@@ -2,6 +2,10 @@
 Changelog for package launch_system_modes
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+0.11.1 (2026-12-29)
+-------------------
+* No changes.
+
 0.11.0 (2026-12-28)
 -------------------
 * Reuse the standard launch loggers and share the service wait timeout between node and system actions (`#114 <https://github.com/micro-ROS/system_modes/pull/114>`_).

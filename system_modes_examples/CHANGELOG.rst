@@ -2,6 +2,10 @@
 Changelog for package system_modes_examples
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+0.11.0 (2026-12-28)
+-------------------
+* Fix a mode reference in the namespaced example configuration (`#117 <https://github.com/micro-ROS/system_modes/pull/117>`_).
+
 0.10.0 (2026-12-17)
 -------------------
 * Replace ament_target_dependencies with target_link_libraries, link ``system_modes::mode`` (`#103 <https://github.com/micro-ROS/system_modes/issues/103>`_, `#104 <https://github.com/micro-ROS/system_modes/issues/104>`_)

@@ -2,6 +2,10 @@
 Changelog for package system_modes_msgs
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+0.11.0 (2026-12-28)
+-------------------
+* No interface changes.
+
 0.10.0 (2026-12-17)
 -------------------
 * Arne Nordmann maintains the packages again, on a best-effort basis (`#107 <https://github.com/micro-ROS/system_modes/issues/107>`_)

@@ -478,7 +478,11 @@ ModeManager::change_mode(
       } else {
         // TODO(anordman): This is not always correct. Find the correct
         // state/transition and mode via mode inference
-        this->change_part_state(part, Transition::TRANSITION_ACTIVATE);
+        // Changing the mode of a sub-system activates its parts. A separate
+        // activation would request its default mode, possibly after this mode.
+        if (std::find(systems.begin(), systems.end(), part) == systems.end()) {
+          this->change_part_state(part, Transition::TRANSITION_ACTIVATE);
+        }
         if (stateAndMode.mode.empty()) {
           this->change_part_mode(part, DEFAULT_MODE);
         } else {

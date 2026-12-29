@@ -83,10 +83,9 @@ Please notice the following issues/limitations:
 * Currently, (sub-)systems managed by the mode manager are not recognized by the `ros2 lifecycle` tool (*"Node not found"*). So to trigger lifecycle transitions in (sub-)systems, you have to go with the `ros2 service call` tool. Check the [system_modes_examples](./system_modes_examples/) documentation for example calls.
 * The [Error Handling and Rules](./system_modes/README.md#error-handling-and-rules-experimental) feature is still experimental and might be subject to major changes. However, if no rules are specified in the model file, this feature is not used.
 * The mode inference and the error handling and rules feature do not work as intended if some of the involved nodes are non-lifecycle nodes.
-* In nested hierarchies (a system that contains a sub-system), the mode manager requests the activation and the mode of the sub-system separately. If it handles the activation last, the sub-system ends up in `__DEFAULT__` instead of the requested mode, see [#7](https://github.com/micro-ROS/system_modes/issues/7).
 * Rules may fire against a transition that is still in progress and revert it, see [#94](https://github.com/micro-ROS/system_modes/issues/94).
 * `change_state` and `change_mode` of the mode manager return `success` as soon as the request is forwarded, not when (or whether) it was reached, see [#111](https://github.com/micro-ROS/system_modes/issues/111).
-* After a restart, the mode manager reports every state and mode as `unknown` until each node changes again, see [#112](https://github.com/micro-ROS/system_modes/issues/112).
+* After a restart, the mode manager reports every state and mode as `unknown` until each node changes again, see [#112](https://github.com/micro-ROS/system_modes/issues/112). Likewise, the mode monitor only shows what it received since its start. If it misses an event of a node during startup, the state of the node and its systems is missing until the node changes again.
 * Two modes of a node with identical parameter values cannot be told apart by the mode inference, unless one of them is the requested mode.
 
 ## Acknowledgments

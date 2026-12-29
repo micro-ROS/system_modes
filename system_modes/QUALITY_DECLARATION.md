@@ -66,7 +66,7 @@ The copyright holders each provide a statement of copyright in each source code 
 
 ### Feature Testing [4.i]
 
-Unit tests cover model parsing, mode inference, rules parsing, the mode observer and the mode monitor. Launch tests cover the mode manager with flat hierarchies of lifecycle and non-lifecycle nodes. The mode manager itself has no unit tests beyond construction, and the known issues listed in the README are not covered by tests.
+Unit tests cover model parsing, mode inference, rules parsing, the mode observer and the mode monitor. For the mode manager, unit tests cover its requests to the parts of a system and rule-triggered deactivation. Launch tests cover the mode manager with flat hierarchies of lifecycle and non-lifecycle nodes, and the state and mode reported by mode manager and mode monitor for a nested hierarchy. The known issues listed in the README are not covered by tests.
 Tests are located in the [`test`](https://github.com/micro-ROS/system_modes/tree/master/system_modes/test) directory.
 
 ### Coverage [4.iii]

@@ -2,6 +2,10 @@
 Changelog for package system_modes_examples
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+0.11.1 (2026-12-29)
+-------------------
+* No changes.
+
 0.11.0 (2026-12-28)
 -------------------
 * Fix a mode reference in the namespaced example configuration (`#117 <https://github.com/micro-ROS/system_modes/pull/117>`_).

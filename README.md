@@ -17,6 +17,33 @@ This repository explores a system modes concept that is implemented for ROS 2 in
 * [launch_system_modes](./launch_system_modes/) launch actions, events, and event handlers for system modes
 * [test_launch_system_modes](./test_launch_system_modes/) launch test for the launch_system_modes` package
 
+## Typical data flow
+
+```mermaid
+graph LR
+    F[model file<br/>systems, nodes, modes] --> M
+    F --> O
+    U[application,<br/>launch_system_modes] -->|change_state<br/>change_mode| M[mode_manager]
+    M -->|change_state<br/>set parameters| N[lifecycle nodes]
+    N --> E(["transition_event<br/>/parameter_events"])
+    E -->|infer actual<br/>state and mode| M
+    E --> O[mode_monitor]
+    M --> Q(["transition_request_info<br/>mode_request_info"])
+    Q -->|target state<br/>and mode| O
+
+    classDef default fill:#fec,stroke:#000,color:#000;
+    style M fill:#fdd
+    style O fill:#fdd
+    style E fill:#9f9
+    style Q fill:#9ee
+    style F fill:#ddd
+    style U fill:#ddd
+```
+
+The model file describes the systems, their nodes, and the modes of both.
+The mode manager applies requested states and modes to the nodes and publishes each request.
+The mode manager and the mode monitor infer the actual state and mode of each system from the events of its nodes.
+
 ## Purpose of the Project
 
 This software is not ready for production use. It has neither been developed nor

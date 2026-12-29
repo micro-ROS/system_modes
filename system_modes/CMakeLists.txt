@@ -195,7 +195,8 @@ if(BUILD_TESTING)
     "manager_and_monitor"           # Mode Manager and Mode Monitor
     "redundant_mode_changes"        # Ignore redundant mode changes
     "modes_observer"                # Mode Observer
-    "request_order")                # Requests and events in any order
+    "request_order"                 # Requests and events in any order
+    "manager_service_results")      # Service results and manager restart
 
   # Launch Test: Mode Manager with Lifecycle Nodes
   foreach(test_name ${launch_tests})

@@ -14,6 +14,8 @@
 // limitations under the License.
 #pragma once
 
+#include <chrono>
+#include <deque>
 #include <functional>
 #include <map>
 #include <string>
@@ -26,6 +28,7 @@
 #include <rclcpp/publisher.hpp>
 
 #include <rcl_interfaces/srv/get_parameters.hpp>
+#include <rcl_interfaces/srv/set_parameters_atomically.hpp>
 
 #include <lifecycle_msgs/srv/change_state.hpp>
 #include <lifecycle_msgs/srv/get_state.hpp>
@@ -51,6 +54,10 @@ public:
   std::shared_ptr<ModeInference> inference();
   void observe_state(const std::string &, unsigned int);
   void observe_parameter(const std::string &, rclcpp::Parameter &);
+  void observe_state_request(
+    const std::string &, unsigned int, const rmw_gid_t &);
+  void observe_mode_request(
+    const std::string &, const std::string &, const rmw_gid_t &);
   virtual void handle_system_deviation(const std::string & reason);
 
   virtual ~ModeManager() = default;
@@ -59,11 +66,6 @@ protected:
   virtual void add_system(const std::string &);
   virtual void add_node(const std::string &);
 
-  // Lifecycle service callbacks
-  virtual void on_change_state(
-    const std::string &,
-    const std::shared_ptr<lifecycle_msgs::srv::ChangeState::Request>,
-    std::shared_ptr<lifecycle_msgs::srv::ChangeState::Response>);
   virtual void on_get_state(
     const std::string &,
     std::shared_ptr<lifecycle_msgs::srv::GetState::Response>);
@@ -72,10 +74,6 @@ protected:
     std::shared_ptr<lifecycle_msgs::srv::GetAvailableStates::Response>);
 
   // Mode service callbacks
-  virtual void on_change_mode(
-    const std::string &,
-    const std::shared_ptr<system_modes_msgs::srv::ChangeMode::Request>,
-    std::shared_ptr<system_modes_msgs::srv::ChangeMode::Response>);
   virtual void on_get_mode(
     const std::string &,
     std::shared_ptr<system_modes_msgs::srv::GetMode::Response>);
@@ -83,24 +81,45 @@ protected:
     const std::string &,
     std::shared_ptr<system_modes_msgs::srv::GetAvailableModes::Response>);
 
-  virtual bool change_state(
-    const std::string &,
-    unsigned int,
-    bool transitive = true);
-  virtual bool change_mode(
-    const std::string &,
-    const std::string &);
+  using ChangeResult = std::function<void(bool)>;
 
-  virtual void change_part_state(
-    const std::string &,
-    unsigned int);
-  virtual void change_part_mode(
-    const std::string &,
-    const std::string &);
+  virtual void change_state(
+    const std::string &, unsigned int, ChangeResult = {});
+  virtual void change_mode(
+    const std::string &, const std::string &, ChangeResult = {});
 
   virtual void publish_transitions();
 
 private:
+  struct Change
+  {
+    std::string part;
+    unsigned int transition = 0;
+    std::string mode;
+    bool optional_transition = false;
+  };
+
+  struct ChangeRequest
+  {
+    std::vector<Change> notifications;
+    std::deque<Change> commands;
+    ChangeResult respond;
+    std::chrono::steady_clock::time_point discovery_deadline;
+    std::function<bool()> poll;
+    bool accepted = false;
+    bool forward_after_probe = false;
+  };
+
+  void plan_state(ChangeRequest &, const std::string &, unsigned int, bool = false);
+  void plan_mode(ChangeRequest &, const std::string &, const std::string &);
+  void process_changes();
+  bool send_change(ChangeRequest &, const Change &);
+  void complete_change(bool);
+  void publish_change(const Change &);
+  std::deque<ChangeRequest> changes_;
+  bool deviation_pending_ = false;
+  rclcpp::TimerBase::SharedPtr change_timer_;
+
   struct InitialObservation
   {
     rclcpp::Client<lifecycle_msgs::srv::GetState>::SharedPtr state_client;
@@ -118,8 +137,6 @@ private:
 
   std::shared_ptr<ModeInference> mode_inference_;
   std::shared_ptr<ModeHandling> mode_handling_;
-  rclcpp::TimerBase::SharedPtr periodic_timer_;
-  std::string model_path_;
 
   // Lifecycle change services
   std::map<std::string, rclcpp::Service<lifecycle_msgs::srv::ChangeState>::SharedPtr>
@@ -140,9 +157,7 @@ private:
   // Lifecycle / Mode / Parameter service clients
   std::map<std::string, rclcpp::Client<lifecycle_msgs::srv::ChangeState>::SharedPtr>
   state_change_clients_;
-  std::map<std::string, rclcpp::Client<system_modes_msgs::srv::ChangeMode>::SharedPtr>
-  mode_change_clients_;
-  std::map<std::string, rclcpp::AsyncParametersClient::SharedPtr>
+  std::map<std::string, rclcpp::Client<rcl_interfaces::srv::SetParametersAtomically>::SharedPtr>
   param_change_clients_;
 
   // Lifecycle transition publisher

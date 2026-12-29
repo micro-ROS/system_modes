@@ -12,46 +12,38 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
-#include <chrono>
+#include <cstdio>
 #include <exception>
+#include <functional>
 #include <memory>
 #include <stdexcept>
 #include <string>
-#include <thread>
 #include <vector>
-#include <utility>
-#include <iostream>
 
 #include <rclcpp/rclcpp.hpp>
 #include <rcl_interfaces/msg/parameter_event.hpp>
-#include <rcl_interfaces/msg/parameter_type.hpp>
 #include <lifecycle_msgs/msg/state.hpp>
 #include <lifecycle_msgs/msg/transition_event.hpp>
 
 #include "system_modes/mode_manager.hpp"
 
-using std::cerr;
-using std::cout;
 using std::string;
 using std::vector;
 using std::function;
-using std::make_pair;
 using std::shared_ptr;
 
 using system_modes::ModeManager;
-using system_modes::StateAndMode;
 using system_modes_msgs::msg::ModeEvent;
 
 using lifecycle_msgs::msg::State;
 using lifecycle_msgs::msg::TransitionEvent;
 
-using rcl_interfaces::msg::ParameterType;
 using rcl_interfaces::msg::ParameterEvent;
 
 shared_ptr<ModeManager> manager;
 
 void transition_callback(
-  const TransitionEvent::SharedPtr msg,
+  const TransitionEvent::ConstSharedPtr msg,
   const string & node_name)
 {
   manager->observe_state(node_name, msg->goal_state.id);
@@ -59,7 +51,7 @@ void transition_callback(
 }
 
 void mode_change_callback(
-  const ModeEvent::SharedPtr msg,
+  const ModeEvent::ConstSharedPtr msg,
   const string & node_name)
 {
   try {
@@ -74,23 +66,21 @@ void mode_change_callback(
 }
 
 void transition_request_callback(
-  const TransitionEvent::SharedPtr msg,
-  const string & node_name)
+  TransitionEvent::ConstSharedPtr msg, const rclcpp::MessageInfo & info, const string & part)
 {
-  manager->inference()->update_target(node_name, StateAndMode(msg->goal_state.id, ""));
+  manager->observe_state_request(part, msg->goal_state.id,
+    info.get_rmw_message_info().publisher_gid);
 }
 
 void mode_request_callback(
-  const ModeEvent::SharedPtr msg,
-  const string & node_name)
+  ModeEvent::ConstSharedPtr msg, const rclcpp::MessageInfo & info, const string & part)
 {
-  manager->inference()->update_target(
-    node_name,
-    StateAndMode(State::PRIMARY_STATE_ACTIVE, msg->goal_mode.label.c_str()));
+  manager->observe_mode_request(
+    part, msg->goal_mode.label, info.get_rmw_message_info().publisher_gid);
 }
 
 void
-parameter_event_callback(const ParameterEvent::SharedPtr event)
+parameter_event_callback(const ParameterEvent::ConstSharedPtr event)
 {
   for (auto p : event->new_parameters) {
     auto param = rclcpp::Parameter::from_parameter_msg(p);
@@ -136,11 +126,8 @@ int main(int argc, char * argv[])
     string lifecycle_topic = "/" + node + "/transition_event";
     string mode_topic = "/" + node + "/mode_event";
 
-    string lifecycle_request_topic = "/" + node + "/transition_request_info";
-    string mode_request_topic = "/" + node + "/mode_request_info";
-
     // Callback for lifecycle transitions
-    function<void(TransitionEvent::SharedPtr)> state_callback =
+    function<void(TransitionEvent::ConstSharedPtr)> state_callback =
       bind(transition_callback, _1, node);
     auto state_sub = manager->create_subscription<TransitionEvent>(
       lifecycle_topic,
@@ -149,54 +136,28 @@ int main(int argc, char * argv[])
     state_sub_.push_back(state_sub);
 
     // Callback for mode transitions
-    function<void(ModeEvent::SharedPtr)> mode_callback =
+    function<void(ModeEvent::ConstSharedPtr)> mode_callback =
       bind(mode_change_callback, _1, node);
     auto mode_sub = manager->create_subscription<ModeEvent>(
       mode_topic,
       rclcpp::SystemDefaultsQoS(),
       mode_callback);
     mode_sub_.push_back(mode_sub);
-
-    // Callback for lifecycle transitions request info
-    state_callback =
-      bind(transition_request_callback, _1, node);
-    state_sub = manager->create_subscription<TransitionEvent>(
-      lifecycle_request_topic,
-      rclcpp::SystemDefaultsQoS(),
-      state_callback);
-    state_request_sub_.push_back(state_sub);
-
-    // Callback for mode transitions request info
-    mode_callback =
-      bind(mode_request_callback, _1, node);
-    mode_sub = manager->create_subscription<ModeEvent>(
-      mode_request_topic,
-      rclcpp::SystemDefaultsQoS(),
-      mode_callback);
-    mode_request_sub_.push_back(mode_sub);
   }
 
-  // Subscribe to lifecycle messages of each system
-  for (auto system : manager->inference()->get_systems()) {
-    string lifecycle_request_topic = "/" + system + "/transition_request_info";
-    string mode_request_topic = "/" + system + "/mode_request_info";
-
-    // Callback for lifecycle transitions request info
-    function<void(TransitionEvent::SharedPtr)> state_callback =
-      bind(transition_request_callback, _1, system);
+  for (const auto & part : manager->inference()->get_all_parts()) {
     auto state_sub = manager->create_subscription<TransitionEvent>(
-      lifecycle_request_topic,
-      rclcpp::SystemDefaultsQoS(),
-      state_callback);
+      "/" + part + "/transition_request_info", rclcpp::SystemDefaultsQoS(),
+      [part](TransitionEvent::ConstSharedPtr msg, const rclcpp::MessageInfo & info) {
+        transition_request_callback(msg, info, part);
+      });
     state_request_sub_.push_back(state_sub);
 
-    // Callback for mode transitions request info
-    function<void(ModeEvent::SharedPtr)> mode_callback =
-      bind(mode_request_callback, _1, system);
     auto mode_sub = manager->create_subscription<ModeEvent>(
-      mode_request_topic,
-      rclcpp::SystemDefaultsQoS(),
-      mode_callback);
+      "/" + part + "/mode_request_info", rclcpp::SystemDefaultsQoS(),
+      [part](ModeEvent::ConstSharedPtr msg, const rclcpp::MessageInfo & info) {
+        mode_request_callback(msg, info, part);
+      });
     mode_request_sub_.push_back(mode_sub);
   }
 

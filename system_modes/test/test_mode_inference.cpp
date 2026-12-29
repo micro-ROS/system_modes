@@ -17,6 +17,7 @@
 #include <stdexcept>
 #include <string>
 #include <memory>
+#include <utility>
 #include <vector>
 
 #include <rclcpp/rclcpp.hpp>
@@ -109,6 +110,37 @@ TEST(TestModeInference, update_target) {
   target = inference.get_target("part0");
   EXPECT_EQ(inactive.state, target.state);
   EXPECT_EQ(inactive.mode, target.mode);
+}
+
+TEST(TestModeInference, update_target_activation_without_mode) {
+  ModeInference inference(MODE_FILE_NESTED);
+
+  StateAndMode active(State::PRIMARY_STATE_ACTIVE, "");
+  StateAndMode active_default(State::PRIMARY_STATE_ACTIVE, "__DEFAULT__");
+  StateAndMode inactive(State::PRIMARY_STATE_INACTIVE, "");
+
+  const std::vector<std::pair<string, string>> parts = {{"system", "AA"}, {"part0", "FOO"}};
+  for (const auto & part_and_mode : parts) {
+    const auto & part = part_and_mode.first;
+    StateAndMode active_mode(State::PRIMARY_STATE_ACTIVE, part_and_mode.second);
+
+    // activation request first
+    inference.update_target(part, active);
+    EXPECT_EQ(active_default, inference.get_target(part));
+    inference.update_target(part, active_mode);
+    EXPECT_EQ(active_mode, inference.get_target(part));
+
+    // mode request first
+    inference.update_target(part, inactive);
+    inference.update_target(part, active_mode);
+    inference.update_target(part, active);
+    EXPECT_EQ(active_mode, inference.get_target(part));
+
+    // the former mode does not survive a deactivation
+    inference.update_target(part, inactive);
+    inference.update_target(part, active);
+    EXPECT_EQ(active_default, inference.get_target(part));
+  }
 }
 
 TEST(TestModeInference, update_state_and_mode) {

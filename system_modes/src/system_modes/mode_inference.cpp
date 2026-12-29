@@ -42,6 +42,22 @@ using shared_mutex = std::shared_timed_mutex;
 namespace system_modes
 {
 
+// An activation request does not name a mode, the mode is requested separately
+// and possibly before. So keep the mode of a target that is already active.
+static StateAndMode
+resolve_target(const StatesMap & targets, const string & part, const StateAndMode & requested)
+{
+  if (requested.state != State::PRIMARY_STATE_ACTIVE || !requested.mode.empty()) {
+    return requested;
+  }
+
+  auto it = targets.find(part);
+  if (it != targets.end() && it->second.state == State::PRIMARY_STATE_ACTIVE) {
+    return it->second;
+  }
+  return StateAndMode(State::PRIMARY_STATE_ACTIVE, DEFAULT_MODE);
+}
+
 ModeInference::ModeInference(const string & model_path)
 : nodes_(), nodes_target_(),
   systems_(), systems_target_(),
@@ -142,14 +158,14 @@ ModeInference::update_target(const string & part, StateAndMode mode)
   std::unique_lock<shared_mutex> ntlock(this->nodes_target_mutex_);
   auto it = this->nodes_.find(part);
   if (it != this->nodes_.end()) {
-    this->nodes_target_[part] = mode;
+    this->nodes_target_[part] = resolve_target(this->nodes_target_, part, mode);
   }
 
   std::shared_lock<shared_mutex> slock(this->systems_mutex_);
   std::unique_lock<shared_mutex> stlock(this->systems_target_mutex_);
   auto its = this->systems_.find(part);
   if (its != this->systems_.end()) {
-    this->systems_target_[part] = mode;
+    this->systems_target_[part] = resolve_target(this->systems_target_, part, mode);
   }
 }
 

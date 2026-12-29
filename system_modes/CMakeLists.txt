@@ -192,7 +192,8 @@ if(BUILD_TESTING)
     "two_independent_hierarchies"   # Mode Manager for two independent hierarchies of nodes
     "manager_and_monitor"           # Mode Manager and Mode Monitor
     "redundant_mode_changes"        # Ignore redundant mode changes
-    "modes_observer")               # Mode Observer
+    "modes_observer"                # Mode Observer
+    "request_order")                # Requests and events in any order
 
   # Launch Test: Mode Manager with Lifecycle Nodes
   foreach(test_name ${launch_tests})

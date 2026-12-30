@@ -7,6 +7,7 @@
 [![Build status](https://build.ros2.org/job/Hdev__system_modes__ubuntu_jammy_amd64/badge/icon?subject=Build%20farm%3A%20Humble)](https://build.ros2.org/job/Hdev__system_modes__ubuntu_jammy_amd64/)
 [![Build status](https://build.ros2.org/job/Jdev__system_modes__ubuntu_noble_amd64/badge/icon?subject=Build%20farm%3A%20Jazzy)](https://build.ros2.org/job/Jdev__system_modes__ubuntu_noble_amd64/)
 [![Build status](https://build.ros2.org/job/Ldev__system_modes__ubuntu_resolute_amd64/badge/icon?subject=Build%20farm%3A%20Lyrical)](https://build.ros2.org/job/Ldev__system_modes__ubuntu_resolute_amd64/)
+[![Build status](https://build.ros2.org/job/Rdev__system_modes__ubuntu_resolute_amd64/badge/icon?subject=Build%20farm%3A%20Rolling)](https://build.ros2.org/job/Rdev__system_modes__ubuntu_resolute_amd64/)
 [![Build status](https://github.com/micro-ROS/system_modes/actions/workflows/ci.yaml/badge.svg)](https://github.com/micro-ROS/system_modes/actions/workflows/ci.yaml)
 [![Code coverage](https://codecov.io/gh/micro-ROS/system_modes/branch/master/graph/badge.svg)](https://codecov.io/gh/micro-ROS/system_modes)
 
@@ -15,7 +16,7 @@ This repository explores a system modes concept that is implemented for ROS 2 in
 * [system_modes](./system_modes/) provides a library for system mode inference, a mode manager, and a mode monitor
 * [system_modes_examples](./system_modes_examples/) implements a simple example
 * [launch_system_modes](./launch_system_modes/) launch actions, events, and event handlers for system modes
-* [test_launch_system_modes](./test_launch_system_modes/) launch test for the launch_system_modes` package
+* [test_launch_system_modes](./test_launch_system_modes/) launch tests for the `launch_system_modes` package
 
 ## Typical data flow
 
@@ -63,12 +64,22 @@ standards, e.g., ISO 26262.
 
 ## How to Build, Test, Install, and Use
 
-After you cloned this repository into your ROS 2 workspace folder, you may build and install the [system_modes](./system_modes/) package and the [system_modes_examples](./system_modes_examples/) package using colcon:
-$ `colcon build --packages-select-regex system_modes`
+On Ubuntu, the CI workflow builds and tests Humble, Jazzy, Lyrical, and Rolling.
+These instructions describe the current `master` branch. For a released version, use
+the documentation from the matching Git tag.
 
-Have a look at the [system_modes_examples](./system_modes_examples/) documentation to try your installation.
+Put the repository or a symlink to it under your ROS 2 workspace's `src/` directory.
+From the workspace root, with your ROS 2 underlay sourced, run:
 
-For using this package and designing system modes for your system, please refer to the [How to Apply](./system_modes/README.md#how-to-apply) section.
+```sh
+rosdep install --from-paths src --ignore-src -r -y
+colcon build --packages-up-to system_modes_examples test_launch_system_modes
+. install/local_setup.bash
+ros2 launch system_modes_examples example_system.launch.py
+```
+
+See the [example walkthrough](./system_modes_examples/) for service calls and the monitor,
+and [How to Apply](./system_modes/README.md#how-to-apply) for the model format.
 
 ## License
 
@@ -80,17 +91,20 @@ see the file [3rd-party-licenses.txt](3rd-party-licenses.txt).
 
 ## Quality assurance
 
-The colcon_test tool is used for quality assurances, which includes cpplint, uncrustify, flake8, xmllint and various other tools.
+Run the tests and linters from the workspace root after sourcing the overlay.
+
+```sh
+colcon test --packages-select launch_system_modes system_modes system_modes_examples system_modes_msgs test_launch_system_modes
+colcon test-result --verbose
+```
 
 Unit tests based on [gtest](https://github.com/google/googletest) are located in the [./system_modes/test](system_modes/test) folder.
 
 ## Known Issues/Limitations
 
-Please notice the following issues/limitations:
-
-* Currently, (sub-)systems managed by the mode manager are not recognized by the `ros2 lifecycle` tool (*"Node not found"*). So to trigger lifecycle transitions in (sub-)systems, you have to go with the `ros2 service call` tool. Check the [system_modes_examples](./system_modes_examples/) documentation for example calls.
-* The [Error Handling and Rules](./system_modes/README.md#error-handling-and-rules-experimental) feature is still experimental and might be subject to major changes. However, if no rules are specified in the model file, this feature is not used.
-* The mode inference and the error handling and rules feature do not work as intended if some of the involved nodes are non-lifecycle nodes.
+* The `ros2 lifecycle` CLI looks up a node in the ROS graph. A system or subsystem is modeled by the mode manager and has its own services. Use [the service calls in the example](./system_modes_examples/README.md#change-system-state-and-mode) to control it. See [#1](https://github.com/micro-ROS/system_modes/issues/1).
+* [Error handling and rules](./system_modes/README.md#error-handling-and-rules) are experimental. A model without rules uses no automatic recovery rules.
+* State inference depends on lifecycle events. Models containing non-lifecycle nodes have limited inference and rule support. See [#90](https://github.com/micro-ROS/system_modes/issues/90).
 * Rules may fire against a transition that is still in progress and revert it, see [#94](https://github.com/micro-ROS/system_modes/issues/94).
 * The mode monitor may miss a node's lifecycle event during startup. The node's state can remain unknown until the next lifecycle event.
 * Two modes of a node with identical parameter values cannot be told apart by the mode inference, unless one of them is the requested mode.

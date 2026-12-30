@@ -108,12 +108,18 @@ The mode manager is a ROS node that accepts an SHM file (see [above](#system-mod
   * `/{system}/get_state` - lifecycle_msgs/GetState
   * `/{system}/change_state` - lifecycle_msgs/ChangeState
 * For (sub-)systems *and* nodes, it provides similar services for modes, i.e.
-  * `/{system_or_node}/get_available_modes` - [system_modes/GetAvailableModes](./srv/GetAvailableModes.srv)
-  * `/{system_or_node}/get_mode` - [system_modes/GetMode](./srv/GetMode.srv)
-  * `/{system_or_node}/change_mode` - [system_modes/ChangeMode](./srv/ChangeMode.srv)
+  * `/{system_or_node}/get_available_modes` - [system_modes_msgs/GetAvailableModes](../system_modes_msgs/srv/GetAvailableModes.srv)
+  * `/{system_or_node}/get_mode` - [system_modes_msgs/GetMode](../system_modes_msgs/srv/GetMode.srv)
+  * `/{system_or_node}/change_mode` - [system_modes_msgs/ChangeMode](../system_modes_msgs/srv/ChangeMode.srv)
 * Service calls to these services publish information on the requested state change or mode change before attempting them. These are published on the following topics:
   * `/{system_or_node}/transition_request_info` - lifecycle_msgs/TransitionEvent
-  * `/{system_or_node}/mode_request_info` - [system_modes/ModeEvent](./msg/ModeEvent.msg)
+  * `/{system_or_node}/mode_request_info` - [system_modes_msgs/ModeEvent](../system_modes_msgs/msg/ModeEvent.msg)
+
+The manager responds to a change request after its downstream lifecycle and parameter
+services respond. A rejection or timeout yields `success: false`. Parts that already
+applied a change keep their new configuration. After a restart, the manager reads
+the lifecycle states and model parameters to recover the observed state and mode.
+See the [example service calls](../system_modes_examples/README.md#change-system-state-and-mode).
 
 Running the manager:
 $ `ros2 launch system_modes mode_manager.launch.py modelfile:=[path/to/modelfile.yaml]`
@@ -143,7 +149,10 @@ then:
 ```
 
 if _actual_ state/mode and _target_ state/mode diverge, but there is no rule for this exact situation, the bottom-up rules will just try to return the system/part to its _target_ state/mode.
-*Potentiall dangereous, to be discussed:* what's happening, if the system is already on its way. E.g., a system or part was just commanded to transition to _ACTIVE.foo_, but is currently _activating_ (so doing everything right). In this case we have to avoid that the bottom-up rules will trigger.
+A rule can trigger while a commanded transition is still in progress.
+See [#94](https://github.com/micro-ROS/system_modes/issues/94).
+State inference and rules that depend on lifecycle transitions have limited
+support for non-lifecycle nodes. See [#90](https://github.com/micro-ROS/system_modes/issues/90).
 
 ## How to Apply
 

@@ -8,7 +8,7 @@
     for the system modes package.
   </description>
   <maintainer email="github@norro.de">Arne Nordmann</maintainer>
-  <license>Apache License 2.0</license>
+  <license>Apache-2.0</license>
 
   <url type="website">https://micro.ros.org/docs/concepts/client_library/lifecycle_and_system_modes/</url>
   <url type="repository">https://github.com/micro-ROS/system_modes</url>

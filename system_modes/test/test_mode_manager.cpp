@@ -15,6 +15,8 @@
 #include <gtest/gtest.h>
 
 #include <chrono>
+#include <functional>
+#include <future>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -33,6 +35,7 @@ using system_modes::StateAndMode;
 using lifecycle_msgs::msg::State;
 using lifecycle_msgs::msg::Transition;
 using lifecycle_msgs::msg::TransitionEvent;
+using lifecycle_msgs::srv::ChangeState;
 using namespace std::chrono_literals;
 
 TEST(TestModeManager, initialization) {
@@ -48,28 +51,16 @@ class TestableModeManager : public ModeManager
 public:
   using ModeManager::change_mode;
 
-  void change_part_state(const std::string & part, unsigned int transition) override
-  {
-    part_state_requests.emplace_back(part, transition);
-    ModeManager::change_part_state(part, transition);
-  }
+  using ModeManager::ChangeResult;
 
-  void change_part_mode(const std::string & part, const std::string & mode) override
-  {
-    part_mode_requests.emplace_back(part, mode);
-    ModeManager::change_part_mode(part, mode);
-  }
-
-  bool change_state(
-    const std::string & part, unsigned int transition, bool transitive = true) override
+  void change_state(
+    const std::string & part, unsigned int transition, ChangeResult respond = {}) override
   {
     state_requests.emplace_back(part, transition);
-    return ModeManager::change_state(part, transition, transitive);
+    ModeManager::change_state(part, transition, std::move(respond));
   }
 
   std::vector<std::pair<std::string, unsigned int>> state_requests;
-  std::vector<std::pair<std::string, unsigned int>> part_state_requests;
-  std::vector<std::pair<std::string, std::string>> part_mode_requests;
 };
 
 class TestModeManagerRequests : public ::testing::Test
@@ -81,17 +72,56 @@ protected:
     const char * args[] = {"test_mode_manager", "--ros-args", "-p", parameter.c_str()};
     rclcpp::init(4, args);
     manager = std::make_shared<TestableModeManager>();
+    executor = std::make_unique<rclcpp::executors::SingleThreadedExecutor>();
+    executor->add_node(manager);
+    for (const auto & part : manager->inference()->get_nodes()) {
+      auto node = std::make_shared<rclcpp::Node>(part);
+      node->declare_parameter("foo", 0.0);
+      if (part != "part2") {
+        node->declare_parameter("bar", std::string("WARN"));
+      }
+      state_services.push_back(
+        node->create_service<ChangeState>(
+          part + "/change_state",
+          [this, part](ChangeState::Request::SharedPtr request,
+          ChangeState::Response::SharedPtr response) {
+            part_state_requests.emplace_back(part, request->transition.id);
+            response->success = true;
+          }));
+      executor->add_node(node);
+      nodes.push_back(node);
+    }
   }
 
   void TearDown() override
   {
+    for (const auto & node : nodes) {
+      executor->remove_node(node);
+    }
+    executor->remove_node(manager);
+    executor.reset();
+    state_services.clear();
+    nodes.clear();
     manager.reset();
     rclcpp::shutdown();
+  }
+
+  void spin_until(const std::function<void(TestableModeManager::ChangeResult)> & request)
+  {
+    auto result = std::make_shared<std::promise<bool>>();
+    auto future = result->get_future();
+    request([result](bool success) {result->set_value(success);});
+    ASSERT_EQ(executor->spin_until_future_complete(future, 5s), rclcpp::FutureReturnCode::SUCCESS);
+    ASSERT_TRUE(future.get());
   }
 
   virtual std::string modelfile() const {return MODE_FILE_RULES;}
 
   std::shared_ptr<TestableModeManager> manager;
+  std::unique_ptr<rclcpp::executors::SingleThreadedExecutor> executor;
+  std::vector<rclcpp::Node::SharedPtr> nodes;
+  std::vector<rclcpp::Service<ChangeState>::SharedPtr> state_services;
+  std::vector<std::pair<std::string, unsigned int>> part_state_requests;
 };
 
 class TestModeManagerNestedRequests : public TestModeManagerRequests
@@ -101,15 +131,13 @@ protected:
 };
 
 TEST_F(TestModeManagerRequests, state_request_start_state) {
-  // Request different modes before sending state transitions.
-  ASSERT_TRUE(manager->change_mode("system", "AA"));
-  ASSERT_TRUE(manager->change_mode("system", "BB"));
-  ASSERT_TRUE(manager->change_mode("part0", "FOO"));
-  ASSERT_TRUE(manager->change_mode("part0", "BAR"));
+  spin_until([this](auto done) {manager->change_mode("system", "AA", done);});
+  spin_until([this](auto done) {manager->change_mode("part0", "FOO", done);});
 
-  auto system_sub = manager->create_subscription<TransitionEvent>(
+  auto observer = std::make_shared<rclcpp::Node>("request_observer");
+  auto system_sub = observer->create_subscription<TransitionEvent>(
     "system/transition_request_info", 1, [](TransitionEvent::ConstSharedPtr) {});
-  auto part_sub = manager->create_subscription<TransitionEvent>(
+  auto part_sub = observer->create_subscription<TransitionEvent>(
     "part0/transition_request_info", 1, [](TransitionEvent::ConstSharedPtr) {});
 
   const auto deadline = std::chrono::steady_clock::now() + 5s;
@@ -118,8 +146,10 @@ TEST_F(TestModeManagerRequests, state_request_start_state) {
     std::this_thread::sleep_for(10ms);
   }
 
-  ASSERT_TRUE(manager->change_state("system", Transition::TRANSITION_DEACTIVATE, false));
-  manager->change_part_state("part0", Transition::TRANSITION_DEACTIVATE);
+  spin_until(
+    [this](auto done) {
+      manager->change_state("system", Transition::TRANSITION_DEACTIVATE, done);
+    });
 
   const auto context = manager->get_node_base_interface()->get_context();
   TransitionEvent system_event;
@@ -153,14 +183,10 @@ TEST_F(TestModeManagerRequests, rule_deactivates_only_active_or_activating_syste
 }
 
 TEST_F(TestModeManagerNestedRequests, mode_change_requests_only_mode_of_sub_system) {
-  ASSERT_TRUE(manager->change_mode("robot", "HEAVY"));
+  spin_until([this](auto done) {manager->change_mode("robot", "HEAVY", done);});
 
-  // The activation of a sub-system would request its default mode
-  const std::vector<std::pair<std::string, unsigned int>> state_requests =
-  {{"part2", Transition::TRANSITION_ACTIVATE}};
-  EXPECT_EQ(state_requests, manager->part_state_requests);
-
-  const std::vector<std::pair<std::string, std::string>> mode_requests =
-  {{"part2", "STRONG"}, {"system", "AA"}};
-  EXPECT_EQ(mode_requests, manager->part_mode_requests);
+  // The subsystem receives its requested mode without a default-mode activation.
+  EXPECT_EQ("AA", manager->inference()->get_target("system").mode);
+  EXPECT_EQ("STRONG", manager->inference()->get_target("part2").mode);
+  EXPECT_EQ("FOO", manager->inference()->get_target("part0").mode);
 }

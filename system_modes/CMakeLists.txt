@@ -19,6 +19,7 @@ set(CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS ON)
 # find dependencies
 find_package(ament_cmake REQUIRED)
 find_package(builtin_interfaces REQUIRED)
+find_package(rcl_interfaces REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(rcl_lifecycle REQUIRED)
 find_package(rclcpp_lifecycle REQUIRED)
@@ -41,6 +42,7 @@ target_link_libraries(mode PUBLIC
   rclcpp_lifecycle::rclcpp_lifecycle
   rosidl_typesupport_cpp::rosidl_typesupport_cpp
   ${lifecycle_msgs_TARGETS}
+  ${rcl_interfaces_TARGETS}
   ${system_modes_msgs_TARGETS}
 )
 
@@ -193,7 +195,8 @@ if(BUILD_TESTING)
     "manager_and_monitor"           # Mode Manager and Mode Monitor
     "redundant_mode_changes"        # Ignore redundant mode changes
     "modes_observer"                # Mode Observer
-    "request_order")                # Requests and events in any order
+    "request_order"                 # Requests and events in any order
+    "manager_service_results")      # Service results and manager restart
 
   # Launch Test: Mode Manager with Lifecycle Nodes
   foreach(test_name ${launch_tests})
@@ -215,6 +218,7 @@ if(BUILD_TESTING)
 endif()
 
 ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)
+ament_export_dependencies(rcl_interfaces)
 ament_export_dependencies(rclcpp)
 ament_export_dependencies(rcl_lifecycle)
 ament_export_dependencies(rclcpp_lifecycle)

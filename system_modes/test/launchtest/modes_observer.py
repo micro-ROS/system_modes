@@ -112,20 +112,24 @@ def main(args=None):
         executor.add_node(node_b)
 
         lc = LifecycleClient()
+        executor.add_node(lc)
+
+        def wait_for_change():
+            executor.spin_until_future_complete(lc.future, timeout_sec=8)
+            assert lc.future.done()
+            assert lc.future.result().success
 
         try:
             lc.configure_system()
-            executor.spin_once(timeout_sec=1)
-            executor.spin_once(timeout_sec=1)
-            sleep(2)  # give the system some time to converge
+            wait_for_change()
+            sleep(2)  # let the observer publish its cached state
 
             lc.activate_system()
-            executor.spin_once(timeout_sec=1)
-            executor.spin_once(timeout_sec=1)
-            executor.spin_once(timeout_sec=1)
-            sleep(2)  # give the system some time to converge
+            wait_for_change()
+            sleep(2)  # let the observer publish its cached mode
 
             lc.change_mode('CC')
+            wait_for_change()
             executor.spin()
         finally:
             executor.shutdown()
@@ -133,7 +137,7 @@ def main(args=None):
             node_b.destroy_node()
     finally:
         rclpy.shutdown()
-        return 0
+    return 0
 
 
 if __name__ == '__main__':

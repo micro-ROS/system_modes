@@ -41,7 +41,15 @@ graph LR
 ```
 
 The model file describes the systems, their nodes, and the modes of both.
-The mode manager applies requested states and modes to the nodes and publishes each request.
+The mode manager applies requested states and modes to the nodes. Its `change_state` and
+`change_mode` services respond after the downstream lifecycle and parameter services confirm
+the change. A rejected or unanswered call returns `success: false`. In a multi-node request,
+nodes that already applied the change keep their new configuration.
+
+On startup the manager reads lifecycle states and the parameters defined in the model. It uses
+these observations to infer the current state and mode of nodes and systems. Manager-published
+`transition_event` and `mode_event` topics retain their latest event for subscribers that
+request transient-local durability.
 The mode manager and the mode monitor infer the actual state and mode of each system from the events of its nodes.
 
 ## Purpose of the Project
@@ -84,8 +92,7 @@ Please notice the following issues/limitations:
 * The [Error Handling and Rules](./system_modes/README.md#error-handling-and-rules-experimental) feature is still experimental and might be subject to major changes. However, if no rules are specified in the model file, this feature is not used.
 * The mode inference and the error handling and rules feature do not work as intended if some of the involved nodes are non-lifecycle nodes.
 * Rules may fire against a transition that is still in progress and revert it, see [#94](https://github.com/micro-ROS/system_modes/issues/94).
-* `change_state` and `change_mode` of the mode manager return `success` as soon as the request is forwarded, not when (or whether) it was reached, see [#111](https://github.com/micro-ROS/system_modes/issues/111).
-* After a restart, the mode manager reports every state and mode as `unknown` until each node changes again, see [#112](https://github.com/micro-ROS/system_modes/issues/112). Likewise, the mode monitor only shows what it received since its start. If it misses an event of a node during startup, the state of the node and its systems is missing until the node changes again.
+* The mode monitor may miss a node's lifecycle event during startup. The node's state can remain unknown until the next lifecycle event.
 * Two modes of a node with identical parameter values cannot be told apart by the mode inference, unless one of them is the requested mode.
 
 ## Acknowledgments

@@ -24,6 +24,8 @@
 #include <iostream>
 #include <algorithm>
 #include <functional>
+#include <future>
+#include <set>
 
 #include <lifecycle_msgs/msg/state.hpp>
 #include <lifecycle_msgs/msg/transition.hpp>
@@ -39,6 +41,8 @@ using std::placeholders::_1;
 using std::placeholders::_2;
 using std::placeholders::_3;
 
+using rcl_interfaces::srv::GetParameters;
+using rcl_interfaces::srv::SetParametersAtomically;
 using lifecycle_msgs::msg::State;
 using lifecycle_msgs::msg::Transition;
 using lifecycle_msgs::msg::TransitionEvent;
@@ -55,6 +59,33 @@ using namespace std::chrono_literals;
 
 namespace system_modes
 {
+namespace
+{
+
+template<typename Service, typename Callback>
+std::function<bool()> poll_response(
+  const std::shared_ptr<rclcpp::Client<Service>> & client,
+  const std::shared_ptr<typename Service::Request> & request,
+  Callback callback)
+{
+  auto pending = client->async_send_request(request);
+  auto future = pending.future.share();
+  const auto deadline = std::chrono::steady_clock::now() + 2s;
+  return [client, future, id = pending.request_id, deadline, callback]() {
+           if (future.wait_for(0s) == std::future_status::ready) {
+             callback(future.get());
+             return true;
+           }
+           if (std::chrono::steady_clock::now() >= deadline) {
+             client->remove_pending_request(id);
+             callback(nullptr);
+             return true;
+           }
+           return false;
+         };
+}
+
+}  // namespace
 
 ModeManager::ModeManager()
 : Node("__mode_manager"),
@@ -62,7 +93,7 @@ ModeManager::ModeManager()
   mode_handling_(nullptr),
   state_change_srv_(), get_state_srv_(), states_srv_(),
   mode_change_srv_(), get_mode_srv_(), modes_srv_(),
-  state_change_clients_(), mode_change_clients_(),
+  state_change_clients_(),
   transition_pub_(), state_request_pub_(),
   mode_transition_pub_(), mode_request_pub_()
 {
@@ -94,9 +125,13 @@ ModeManager::ModeManager()
     RCLCPP_INFO(get_logger(), "  - %s/get_available_modes", node.c_str());
   }
 
+  change_timer_ = this->create_wall_timer(20ms, [this]() {process_changes();});
+  change_timer_->cancel();
+
   transition_timer_ = this->create_wall_timer(
     1s,
     [this]() {
+      this->read_initial_observations();
       this->publish_transitions();
     });
 }
@@ -114,13 +149,17 @@ ModeManager::add_system(const std::string & system)
 
   // Lifecycle services
   topic_name = system + "/change_state";
-  std::function<void(const std::shared_ptr<rmw_request_id_t>,
-    const std::shared_ptr<ChangeState::Request>,
-    std::shared_ptr<ChangeState::Response>)> state_change_callback =
-    std::bind(&ModeManager::on_change_state, this, system, _2, _3);
   this->state_change_srv_[system] = this->create_service<ChangeState>(
     topic_name,
-    state_change_callback);
+    [this, system](std::shared_ptr<rmw_request_id_t> header,
+    std::shared_ptr<ChangeState::Request> request) {
+      change_state(
+        system, request->transition.id, [this, system, header](bool success) {
+          ChangeState::Response response;
+          response.success = success;
+          state_change_srv_.at(system)->send_response(*header, response);
+        });
+    });
 
   topic_name = system + "/get_state";
   std::function<void(const std::shared_ptr<rmw_request_id_t>,
@@ -142,13 +181,17 @@ ModeManager::add_system(const std::string & system)
 
   // Mode services
   topic_name = system + "/change_mode";
-  std::function<void(const std::shared_ptr<rmw_request_id_t>,
-    const std::shared_ptr<ChangeMode::Request>,
-    std::shared_ptr<ChangeMode::Response>)> mode_change_callback =
-    std::bind(&ModeManager::on_change_mode, this, system, _2, _3);
   this->mode_change_srv_[system] = this->create_service<ChangeMode>(
     topic_name,
-    mode_change_callback);
+    [this, system](std::shared_ptr<rmw_request_id_t> header,
+    std::shared_ptr<ChangeMode::Request> request) {
+      change_mode(
+        system, request->mode_name, [this, system, header](bool success) {
+          ChangeMode::Response response;
+          response.success = success;
+          mode_change_srv_.at(system)->send_response(*header, response);
+        });
+    });
 
   topic_name = system + "/get_mode";
   std::function<void(const std::shared_ptr<rmw_request_id_t>,
@@ -169,23 +212,17 @@ ModeManager::add_system(const std::string & system)
     topic_name,
     mode_avail_callback);
 
-  // Lifecycle change clients
-  topic_name = system + "/change_state";
-  this->state_change_clients_[system] = this->create_client<ChangeState>(topic_name);
-
-  // Mode change clients
-  topic_name = system + "/change_mode";
-  this->mode_change_clients_[system] = this->create_client<ChangeMode>(topic_name);
-
   // Lifecycle transition publisher
   topic_name = system + "/transition_event";
-  this->transition_pub_[system] = this->create_publisher<TransitionEvent>(topic_name, 1);
+  this->transition_pub_[system] = this->create_publisher<TransitionEvent>(
+    topic_name, rclcpp::QoS(1).transient_local());
   topic_name = system + "/transition_request_info";
   this->state_request_pub_[system] = this->create_publisher<TransitionEvent>(topic_name, 1);
 
   // Mode transition publisher
   topic_name = system + "/mode_event";
-  this->mode_transition_pub_[system] = this->create_publisher<ModeEvent>(topic_name, 1);
+  this->mode_transition_pub_[system] = this->create_publisher<ModeEvent>(
+    topic_name, rclcpp::QoS(1).transient_local());
   topic_name = system + "/mode_request_info";
   this->mode_request_pub_[system] = this->create_publisher<ModeEvent>(topic_name, 1);
 }
@@ -197,13 +234,17 @@ ModeManager::add_node(const std::string & node)
 
   // Mode services
   topic_name = node + "/change_mode";
-  std::function<void(const std::shared_ptr<rmw_request_id_t>,
-    const std::shared_ptr<ChangeMode::Request>,
-    std::shared_ptr<ChangeMode::Response>)> mode_change_callback =
-    std::bind(&ModeManager::on_change_mode, this, node, _2, _3);
   this->mode_change_srv_[node] = this->create_service<ChangeMode>(
     topic_name,
-    mode_change_callback);
+    [this, node](std::shared_ptr<rmw_request_id_t> header,
+    std::shared_ptr<ChangeMode::Request> request) {
+      change_mode(
+        node, request->mode_name, [this, node, header](bool success) {
+          ChangeMode::Response response;
+          response.success = success;
+          mode_change_srv_.at(node)->send_response(*header, response);
+        });
+    });
 
   topic_name = node + "/get_mode";
   std::function<void(const std::shared_ptr<rmw_request_id_t>,
@@ -229,12 +270,18 @@ ModeManager::add_node(const std::string & node)
   this->state_change_clients_[node] = this->create_client<ChangeState>(topic_name);
 
   // Parameter change clients
-  this->param_change_clients_[node] = std::make_shared<rclcpp::AsyncParametersClient>(
-    this->get_node_base_interface(),
-    this->get_node_topics_interface(),
-    this->get_node_graph_interface(),
-    this->get_node_services_interface(),
-    node);
+  this->param_change_clients_[node] =
+    this->create_client<SetParametersAtomically>(node + "/set_parameters_atomically");
+
+  auto & observation = initial_observations_[node];
+  observation.state_client = this->create_client<GetState>(node + "/get_state");
+  observation.parameter_client = this->create_client<GetParameters>(node + "/get_parameters");
+  std::set<std::string> parameter_names;
+  for (const auto & mode : mode_inference_->get_available_modes(node)) {
+    const auto names = mode_inference_->get_mode(node, mode)->get_parameter_names();
+    parameter_names.insert(names.begin(), names.end());
+  }
+  observation.parameter_names.assign(parameter_names.begin(), parameter_names.end());
 
   // State request publisher
   topic_name = node + "/transition_request_info";
@@ -242,25 +289,107 @@ ModeManager::add_node(const std::string & node)
 
   // Mode request publisher
   topic_name = node + "/mode_event";
-  this->mode_transition_pub_[node] = this->create_publisher<ModeEvent>(topic_name, 1);
+  this->mode_transition_pub_[node] = this->create_publisher<ModeEvent>(
+    topic_name, rclcpp::QoS(1).transient_local());
   topic_name = node + "/mode_request_info";
   this->mode_request_pub_[node] = this->create_publisher<ModeEvent>(topic_name, 1);
 }
 
 void
-ModeManager::on_change_state(
-  const std::string & system,
-  const std::shared_ptr<ChangeState::Request> request,
-  std::shared_ptr<ChangeState::Response> response)
+ModeManager::observe_state(const std::string & node, unsigned int state)
 {
-  RCLCPP_INFO(
-    this->get_logger(),
-    "-> request for transition of %s: %s",
-    system.c_str(),
-    request->transition.label.c_str());
+  initial_observations_.at(node).state_received = true;
+  mode_inference_->update_state(node, state);
+}
 
-  // We can't wait for the state/mode transitions
-  response->success = this->change_state(system, request->transition.id);
+void
+ModeManager::observe_parameter(const std::string & node, rclcpp::Parameter & parameter)
+{
+  const auto first = node.find_first_not_of('/');
+  if (first == std::string::npos) {
+    return;
+  }
+  const auto part = node.substr(first);
+  const auto it = initial_observations_.find(part);
+  if (it != initial_observations_.end()) {
+    auto & observation = it->second;
+    if (std::binary_search(
+        observation.parameter_names.begin(), observation.parameter_names.end(),
+        parameter.get_name()))
+    {
+      ++observation.parameter_revision;
+      mode_inference_->update_param(part, parameter);
+    }
+  }
+}
+
+void
+ModeManager::observe_state_request(
+  const std::string & part, unsigned int state, const rmw_gid_t & publisher)
+{
+  if (!(*state_request_pub_.at(part) == publisher)) {
+    mode_inference_->update_target(part, StateAndMode(state, ""));
+  }
+}
+
+void
+ModeManager::observe_mode_request(
+  const std::string & part, const std::string & mode, const rmw_gid_t & publisher)
+{
+  if (!(*mode_request_pub_.at(part) == publisher)) {
+    mode_inference_->update_target(part, StateAndMode(State::PRIMARY_STATE_ACTIVE, mode));
+  }
+}
+
+void
+ModeManager::read_initial_observations()
+{
+  for (auto & entry : initial_observations_) {
+    const auto & node = entry.first;
+    auto & observation = entry.second;
+    if (observation.poll_state) {
+      if (observation.poll_state()) {
+        observation.poll_state = {};
+      }
+    } else if (!observation.state_received && observation.state_client->service_is_ready()) {
+      observation.poll_state = poll_response(
+        observation.state_client, std::make_shared<GetState::Request>(),
+        [this, node, &observation](GetState::Response::SharedPtr response) {
+          if (response && !observation.state_received) {
+            observe_state(node, response->current_state.id);
+          }
+        });
+    }
+
+    if (observation.poll_parameters) {
+      if (observation.poll_parameters()) {
+        observation.poll_parameters = {};
+      }
+    }
+    if (!observation.poll_parameters && !observation.parameters_received &&
+      observation.parameter_client->service_is_ready())
+    {
+      auto request = std::make_shared<GetParameters::Request>();
+      request->names = observation.parameter_names;
+      observation.poll_parameters = poll_response(
+        observation.parameter_client, request,
+        [this, node, &observation, revision = observation.parameter_revision](
+          GetParameters::Response::SharedPtr response)
+        {
+          if (!response || response->values.size() != observation.parameter_names.size() ||
+          revision != observation.parameter_revision)
+          {
+            return;
+          }
+          for (size_t i = 0; i < response->values.size(); ++i) {
+            rclcpp::Parameter parameter(
+              observation.parameter_names[i], rclcpp::ParameterValue(response->values[i]));
+            mode_inference_->update_param(node, parameter);
+          }
+          observation.parameters_received = true;
+        });
+    }
+  }
 }
 
 void
@@ -315,22 +444,6 @@ ModeManager::on_get_available_states(
 }
 
 void
-ModeManager::on_change_mode(
-  const std::string & node_name,
-  const std::shared_ptr<ChangeMode::Request> request,
-  std::shared_ptr<ChangeMode::Response> response)
-{
-  RCLCPP_INFO(
-    this->get_logger(),
-    "-> callback change_mode of %s to %s",
-    node_name.c_str(),
-    request->mode_name.c_str());
-
-  // We can't wait for the state/mode transitions
-  response->success = this->change_mode(node_name, request->mode_name);
-}
-
-void
 ModeManager::on_get_mode(
   const std::string & node_name,
   std::shared_ptr<system_modes_msgs::srv::GetMode::Response> response)
@@ -365,223 +478,291 @@ ModeManager::on_get_available_modes(
   }
 }
 
-bool
-ModeManager::change_state(
-  const std::string & node_name,
-  unsigned int transition_id,
-  bool transitive)
+void
+ModeManager::change_state(const std::string & part, unsigned int transition, ChangeResult respond)
 {
-  RCLCPP_INFO(
-    this->get_logger(),
-    " changing state of %s: %s",
-    node_name.c_str(),
-    transition_label_(transition_id).c_str());
-
-  // Publish info about this request
-  auto info = std::make_shared<TransitionEvent>();
-  if (this->current_modes_.find(node_name) != this->current_modes_.end()) {
-    info->start_state.id = this->current_modes_.at(node_name).state;
-    info->start_state.label = state_label_(info->start_state.id);
+  ChangeRequest request;
+  try {
+    plan_state(request, part, transition);
+  } catch (const std::exception & error) {
+    RCLCPP_WARN(get_logger(), "State change for %s rejected: %s", part.c_str(), error.what());
+    if (respond) {
+      respond(false);
+    }
+    return;
   }
-  info->transition.label = transition_label_(transition_id);
-  info->transition.id = transition_id;
-  info->goal_state.id = goal_state_(transition_id);
-  info->goal_state.label = state_label_(info->goal_state.id);
-  RCLCPP_DEBUG(
-    this->get_logger(),
-    " published info about request to %s %s",
-    info->transition.label.c_str(),
-    node_name.c_str());
-  this->state_request_pub_[node_name]->publish(*info);
+  request.respond = std::move(respond);
+  if (changes_.empty()) {
+    change_timer_->reset();
+  }
+  changes_.push_back(std::move(request));
+}
 
-  if (!transitive) {
+void
+ModeManager::change_mode(const std::string & part, const std::string & mode, ChangeResult respond)
+{
+  ChangeRequest request;
+  try {
+    plan_mode(request, part, mode);
+  } catch (const std::exception & error) {
+    RCLCPP_WARN(get_logger(), "Mode change for %s rejected: %s", part.c_str(), error.what());
+    if (respond) {
+      respond(false);
+    }
+    return;
+  }
+  request.respond = std::move(respond);
+  if (changes_.empty()) {
+    change_timer_->reset();
+  }
+  changes_.push_back(std::move(request));
+}
+
+void
+ModeManager::plan_state(
+  ChangeRequest & request, const std::string & part, unsigned int transition, bool optional)
+{
+  const auto goal = goal_state_(transition);
+  Change change{part, transition, "", optional};
+  request.notifications.push_back(change);
+  if (state_change_clients_.count(part)) {
+    request.commands.push_back(change);
+  } else if (goal == State::PRIMARY_STATE_ACTIVE) {
+    plan_mode(request, part, DEFAULT_MODE);
+  } else {
+    for (const auto & child : mode_inference_->get_all_parts_of(part)) {
+      plan_state(request, child, transition, optional);
+    }
+  }
+}
+
+void
+ModeManager::plan_mode(
+  ChangeRequest & request, const std::string & part, const std::string & mode)
+{
+  const auto target = mode_inference_->get_mode(part, mode);
+  if (!target) {
+    throw std::invalid_argument("Unknown mode " + mode + " of " + part);
+  }
+
+  Change change{part, 0, mode};
+  request.notifications.push_back(change);
+  if (param_change_clients_.count(part)) {
+    request.commands.push_back(change);
+    return;
+  }
+  for (const auto & child : target->get_parts()) {
+    const auto desired = target->get_part_mode(child);
+    if (desired.state != State::PRIMARY_STATE_ACTIVE) {
+      plan_state(request, child, Transition::TRANSITION_DEACTIVATE, true);
+    } else {
+      if (state_change_clients_.count(child)) {
+        plan_state(request, child, Transition::TRANSITION_ACTIVATE, true);
+      }
+      plan_mode(request, child, desired.mode.empty() ? DEFAULT_MODE : desired.mode);
+    }
+  }
+}
+
+void
+ModeManager::process_changes()
+{
+  if (changes_.empty()) {
+    return;
+  }
+  auto & request = changes_.front();
+  if (request.poll) {
+    if (!request.poll()) {
+      return;
+    }
+    if (!request.accepted) {
+      complete_change(false);
+      return;
+    }
+    request.poll = {};
+    if (!request.forward_after_probe) {
+      request.commands.pop_front();
+      request.discovery_deadline = {};
+    }
+  }
+  if (request.commands.empty()) {
+    complete_change(true);
+    return;
+  }
+
+  if (request.discovery_deadline == std::chrono::steady_clock::time_point{}) {
+    request.discovery_deadline = std::chrono::steady_clock::now() + 2s;
+  }
+  bool sent = false;
+  try {
+    sent = send_change(request, request.commands.front());
+  } catch (const std::exception & error) {
+    RCLCPP_WARN(get_logger(), "Could not forward request: %s", error.what());
+  }
+  if (!sent) {
+    complete_change(false);
+  }
+}
+
+bool
+ModeManager::send_change(ChangeRequest & request, const Change & change)
+{
+  const auto expired = std::chrono::steady_clock::now() >= request.discovery_deadline;
+  const auto probe = !request.forward_after_probe;
+  const auto & observation = initial_observations_.at(change.part);
+  if (change.mode.empty()) {
+    const auto & client = state_change_clients_.at(change.part);
+    if (!client->service_is_ready()) {
+      if (!expired) {
+        return true;
+      }
+      // A regular node can participate in a system mode through parameters.
+      if (!observation.state_received && !observation.state_client->service_is_ready() &&
+        param_change_clients_.at(change.part)->service_is_ready())
+      {
+        request.commands.pop_front();
+        request.discovery_deadline = {};
+        return true;
+      }
+      return false;
+    }
+    if (probe && change.optional_transition && observation.state_client->service_is_ready()) {
+      const auto goal = goal_state_(change.transition);
+      request.poll = poll_response(
+        observation.state_client, std::make_shared<GetState::Request>(),
+        [&request, goal](GetState::Response::SharedPtr result) {
+          request.accepted = static_cast<bool>(result);
+          if (result) {
+            const auto state = result->current_state.id;
+            request.forward_after_probe = state != goal &&
+            !(goal == State::PRIMARY_STATE_INACTIVE &&
+            state == State::PRIMARY_STATE_UNCONFIGURED);
+          }
+        });
+      return true;
+    }
+    request.forward_after_probe = false;
+    auto message = std::make_shared<ChangeState::Request>();
+    message->transition.id = change.transition;
+    message->transition.label = transition_label_(change.transition);
+    request.poll = poll_response(
+      client, message, [&request](ChangeState::Response::SharedPtr result) {
+        request.accepted = result && result->success;
+      });
     return true;
   }
 
-  // if state is 'active', go to default mode instead
-  if (goal_state_(transition_id) != State::PRIMARY_STATE_ACTIVE) {
-    RCLCPP_DEBUG(this->get_logger(), "  not active, so simple state transition");
-    // modify node_name in the request and forward to the parts
-    for (auto part : this->mode_inference_->get_all_parts_of(node_name)) {
-      this->change_part_state(part, transition_id);
-    }
-  } else {
-    RCLCPP_DEBUG(this->get_logger(), "  active, so trigger mode transition to __DEFAULT__");
-    this->change_mode(node_name, DEFAULT_MODE);
+  const auto & client = param_change_clients_.at(change.part);
+  if (!client->service_is_ready()) {
+    return !expired;
   }
+
+  const auto mode = mode_inference_->get_mode(change.part, change.mode);
+  const auto parameters = mode->get_parameters();
+  bool redundant = false;
+  if (probe && request.notifications.size() == 1) {
+    try {
+      redundant = mode_inference_->get_or_infer(change.part).mode == change.mode;
+    } catch (const std::runtime_error &) {
+      // The parameters can still be set if the current mode is unknown.
+    }
+  }
+  if (redundant && observation.parameter_client->service_is_ready()) {
+    auto message = std::make_shared<GetParameters::Request>();
+    for (const auto & parameter : parameters) {
+      message->names.push_back(parameter.get_name());
+    }
+    request.poll = poll_response(
+      observation.parameter_client, message,
+      [&request, parameters](GetParameters::Response::SharedPtr result) {
+        request.accepted = result && result->values.size() == parameters.size();
+        if (request.accepted) {
+          request.forward_after_probe = !std::equal(
+            parameters.begin(), parameters.end(), result->values.begin(),
+            [](const rclcpp::Parameter & parameter,
+            const rcl_interfaces::msg::ParameterValue & observed) {
+              return parameter.get_parameter_value() == rclcpp::ParameterValue(observed);
+            });
+        }
+      });
+    return true;
+  }
+  request.forward_after_probe = false;
+  auto message = std::make_shared<SetParametersAtomically::Request>();
+  for (const auto & parameter : parameters) {
+    message->parameters.push_back(parameter.to_parameter_msg());
+  }
+  request.poll = poll_response(
+    client, message,
+    [this, &request, part = change.part](SetParametersAtomically::Response::SharedPtr result) {
+      request.accepted = result && result->result.successful;
+      if (result && !request.accepted) {
+        RCLCPP_WARN(
+          get_logger(), "Parameter change for %s rejected: %s",
+          part.c_str(), result->result.reason.c_str());
+      }
+    });
   return true;
 }
 
-bool
-ModeManager::change_mode(
-  const std::string & node_name,
-  const std::string & mode_name)
+void
+ModeManager::complete_change(bool success)
 {
-  RCLCPP_INFO(
-    this->get_logger(),
-    " changing mode of %s to %s",
-    node_name.c_str(),
-    mode_name.c_str());
-
-  auto new_mode = this->mode_inference_->get_mode(node_name, mode_name);
-  if (!new_mode) {
-    RCLCPP_ERROR(
-      this->get_logger(),
-      " mode change failed, unknown mode %s of %s",
-      mode_name.c_str(),
-      node_name.c_str());
-    return false;
+  auto request = std::move(changes_.front());
+  changes_.pop_front();
+  if (changes_.empty()) {
+    change_timer_->cancel();
   }
-
-  // Mode change redundant?
-  try {
-    auto current = mode_inference_->get_or_infer(node_name);
-    if (current.mode.compare(mode_name) == 0) {
-      RCLCPP_ERROR(
-        this->get_logger(),
-        "Redundant mode change of %s to %s - ignored.",
-        node_name.c_str(),
-        mode_name.c_str());
-      return true;
+  if (success) {
+    for (const auto & change : request.notifications) {
+      publish_change(change);
     }
-  } catch (...) {
-    // Okay, if we don't know anything about this part, yet
+  } else {
+    RCLCPP_WARN(
+      get_logger(), "Change for %s failed at %s",
+      request.notifications.front().part.c_str(), request.commands.front().part.c_str());
   }
-
-  // Publish info about this request
-  auto info = std::make_shared<ModeEvent>();
-  info->goal_mode.label = mode_name;
-  this->mode_request_pub_[node_name]->publish(*info);
-  RCLCPP_DEBUG(
-    this->get_logger(),
-    " published info about request to change %s to %s",
-    node_name.c_str(),
-    info->goal_mode.label.c_str());
-
-  this->current_modes_[node_name] = StateAndMode(State::PRIMARY_STATE_ACTIVE, mode_name);
-
-  auto nodes = this->mode_inference_->get_nodes();
-  if (std::find(nodes.begin(), nodes.end(), node_name) != nodes.end()) {
-    // if node, change parameters accordingly
-    this->change_part_mode(node_name, mode_name);
-    return true;
+  if (request.respond) {
+    request.respond(success);
   }
-
-  auto systems = this->mode_inference_->get_systems();
-  if (std::find(systems.begin(), systems.end(), node_name) != systems.end()) {
-    // if system, change parts accordingly
-    for (auto part : new_mode->get_parts()) {
-      auto stateAndMode = new_mode->get_part_mode(part);
-
-      if (stateAndMode.state != State::PRIMARY_STATE_ACTIVE) {
-        this->change_part_state(part, Transition::TRANSITION_DEACTIVATE);
-      } else {
-        // TODO(anordman): This is not always correct. Find the correct
-        // state/transition and mode via mode inference
-        // Changing the mode of a sub-system activates its parts. A separate
-        // activation would request its default mode, possibly after this mode.
-        if (std::find(systems.begin(), systems.end(), part) == systems.end()) {
-          this->change_part_state(part, Transition::TRANSITION_ACTIVATE);
-        }
-        if (stateAndMode.mode.empty()) {
-          this->change_part_mode(part, DEFAULT_MODE);
-        } else {
-          this->change_part_mode(part, stateAndMode.mode);
-        }
-      }
-    }
-
-    return true;
+  if (changes_.empty() && deviation_pending_) {
+    handle_system_deviation("change complete");
   }
-
-  return false;
 }
 
 void
-ModeManager::change_part_state(const string & node, unsigned int transition)
+ModeManager::publish_change(const Change & change)
 {
-  RCLCPP_INFO(
-    this->get_logger(),
-    " changing state of %s: %s",
-    node.c_str(),
-    transition_label_(transition).c_str());
-
-  // Request
-  auto request = std::make_shared<ChangeState::Request>();
-  request->transition.id = transition;
-  request->transition.label = transition_label_(transition);
-
-  // Publish info about this request
-  auto info = std::make_shared<TransitionEvent>();
-  info->transition.label = transition_label_(transition);
-  info->transition.id = transition;
-  if (this->current_modes_.find(node) != this->current_modes_.end()) {
-    info->start_state.id = this->current_modes_.at(node).state;
-    info->start_state.label = state_label_(info->start_state.id);
-  }
-  info->goal_state.id = goal_state_(info->transition.id);
-  info->goal_state.label = state_label_(info->goal_state.id);
-  RCLCPP_DEBUG(
-    this->get_logger(),
-    " published info about request to %s %s",
-    transition_label_(transition).c_str(),
-    node.c_str());
-  this->state_request_pub_[node]->publish(*info);
-
-  // Don't wait for the result, we can't do this inside a service
-  this->state_change_clients_[node]->async_send_request(request);
-}
-
-void
-ModeManager::change_part_mode(const string & node, const string & mode)
-{
-  RCLCPP_DEBUG(
-    this->get_logger(),
-    " changing mode of part %s to %s",
-    node.c_str(),
-    mode.c_str());
-
-  auto request = std::make_shared<ChangeMode::Request>();
-  request->mode_name = mode;
-
-  // Publish info about this request
-  auto info = std::make_shared<ModeEvent>();
-  info->goal_mode.label = mode;
-  this->mode_request_pub_[node]->publish(*info);
-  RCLCPP_DEBUG(
-    this->get_logger(),
-    " published info about request to change %s to %s",
-    node.c_str(),
-    info->goal_mode.label.c_str());
-
-  auto known_systems = mode_inference_->get_systems();
-  auto known_nodes = mode_inference_->get_nodes();
-  if (std::find(known_systems.begin(), known_systems.end(), node) != known_systems.end()) {
-    // It's a system, call the mode change
-    // Don't wait for the result, we can't do this inside a service
-    RCLCPP_DEBUG(
-      this->get_logger(),
-      "  sending change mode request to change %s to %s",
-      node.c_str(),
-      info->goal_mode.label.c_str());
-    this->mode_change_clients_[node]->async_send_request(request);
-  } else if (std::find(known_nodes.begin(), known_nodes.end(), node) != known_nodes.end()) {
-    // It's a node, change parameters accordingly
-    auto new_mode = this->mode_inference_->get_mode(node, mode);
-    for (auto p : new_mode->get_parameter_names()) {
-      RCLCPP_DEBUG(
-        this->get_logger(),
-        "  sending parameter change request to %s: %s",
-        node.c_str(),
-        p.c_str());
+  if (change.mode.empty()) {
+    TransitionEvent info;
+    const auto current = current_modes_.find(change.part);
+    if (current != current_modes_.end()) {
+      info.start_state.id = current->second.state;
+      info.start_state.label = state_label_(info.start_state.id);
     }
-    this->param_change_clients_[node]->set_parameters_atomically(new_mode->get_parameters());
+    info.transition.id = change.transition;
+    info.transition.label = transition_label_(change.transition);
+    info.goal_state.id = goal_state_(change.transition);
+    info.goal_state.label = state_label_(info.goal_state.id);
+    mode_inference_->update_target(change.part, StateAndMode(info.goal_state.id, ""));
+    state_request_pub_.at(change.part)->publish(info);
+  } else {
+    ModeEvent info;
+    info.goal_mode.label = change.mode;
+    current_modes_[change.part] = StateAndMode(State::PRIMARY_STATE_ACTIVE, change.mode);
+    mode_inference_->update_target(change.part, current_modes_.at(change.part));
+    mode_request_pub_.at(change.part)->publish(info);
   }
 }
 
 void
 ModeManager::handle_system_deviation(const std::string &)
 {
+  if (!changes_.empty()) {
+    deviation_pending_ = true;
+    return;
+  }
+  deviation_pending_ = false;
   auto deviation = this->mode_inference_->get_deviation();
   if (deviation.empty()) {return;}
 
@@ -608,11 +789,11 @@ ModeManager::handle_system_deviation(const std::string &)
               system_actual.state == State::TRANSITION_STATE_ACTIVATING) &&
               rule.new_system_target.state == State::PRIMARY_STATE_INACTIVE)
             {
-              change_state(rule.system, transition_id_("deactivate"), true);
+              change_state(rule.system, transition_id_("deactivate"));
             } else if (system_actual.state == State::PRIMARY_STATE_INACTIVE &&  // NOLINT
               rule.new_system_target.state == State::PRIMARY_STATE_ACTIVE)    // NOLINT
             {
-              change_state(rule.system, transition_id_("activate"), true);
+              change_state(rule.system, transition_id_("activate"));
             }
             if (!rule.new_system_target.mode.empty()) {
               change_mode(rule.system, rule.new_system_target.mode);

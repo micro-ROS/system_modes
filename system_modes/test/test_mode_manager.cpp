@@ -80,7 +80,8 @@ protected:
       if (part != "part2") {
         node->declare_parameter("bar", std::string("WARN"));
       }
-      state_services.push_back(node->create_service<ChangeState>(
+      state_services.push_back(
+        node->create_service<ChangeState>(
           part + "/change_state",
           [this, part](ChangeState::Request::SharedPtr request,
           ChangeState::Response::SharedPtr response) {
@@ -145,7 +146,8 @@ TEST_F(TestModeManagerRequests, state_request_start_state) {
     std::this_thread::sleep_for(10ms);
   }
 
-  spin_until([this](auto done) {
+  spin_until(
+    [this](auto done) {
       manager->change_state("system", Transition::TRANSITION_DEACTIVATE, done);
     });
 

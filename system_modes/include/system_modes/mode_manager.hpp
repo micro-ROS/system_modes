@@ -81,7 +81,7 @@ protected:
     const std::string &,
     std::shared_ptr<system_modes_msgs::srv::GetAvailableModes::Response>);
 
-  using ChangeResult = std::function<void(bool)>;
+  using ChangeResult = std::function<void (bool)>;
 
   virtual void change_state(
     const std::string &, unsigned int, ChangeResult = {});

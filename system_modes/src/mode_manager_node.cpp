@@ -68,7 +68,8 @@ void mode_change_callback(
 void transition_request_callback(
   TransitionEvent::ConstSharedPtr msg, const rclcpp::MessageInfo & info, const string & part)
 {
-  manager->observe_state_request(part, msg->goal_state.id,
+  manager->observe_state_request(
+    part, msg->goal_state.id,
     info.get_rmw_message_info().publisher_gid);
 }
 

@@ -153,10 +153,11 @@ ModeManager::add_system(const std::string & system)
     topic_name,
     [this, system](std::shared_ptr<rmw_request_id_t> header,
     std::shared_ptr<ChangeState::Request> request) {
-      change_state(system, request->transition.id, [this, system, header](bool success) {
-        ChangeState::Response response;
-        response.success = success;
-        state_change_srv_.at(system)->send_response(*header, response);
+      change_state(
+        system, request->transition.id, [this, system, header](bool success) {
+          ChangeState::Response response;
+          response.success = success;
+          state_change_srv_.at(system)->send_response(*header, response);
         });
     });
 
@@ -184,10 +185,11 @@ ModeManager::add_system(const std::string & system)
     topic_name,
     [this, system](std::shared_ptr<rmw_request_id_t> header,
     std::shared_ptr<ChangeMode::Request> request) {
-      change_mode(system, request->mode_name, [this, system, header](bool success) {
-        ChangeMode::Response response;
-        response.success = success;
-        mode_change_srv_.at(system)->send_response(*header, response);
+      change_mode(
+        system, request->mode_name, [this, system, header](bool success) {
+          ChangeMode::Response response;
+          response.success = success;
+          mode_change_srv_.at(system)->send_response(*header, response);
         });
     });
 
@@ -236,10 +238,11 @@ ModeManager::add_node(const std::string & node)
     topic_name,
     [this, node](std::shared_ptr<rmw_request_id_t> header,
     std::shared_ptr<ChangeMode::Request> request) {
-      change_mode(node, request->mode_name, [this, node, header](bool success) {
-        ChangeMode::Response response;
-        response.success = success;
-        mode_change_srv_.at(node)->send_response(*header, response);
+      change_mode(
+        node, request->mode_name, [this, node, header](bool success) {
+          ChangeMode::Response response;
+          response.success = success;
+          mode_change_srv_.at(node)->send_response(*header, response);
         });
     });
 

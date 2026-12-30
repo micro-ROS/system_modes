@@ -53,14 +53,14 @@ using rcl_interfaces::msg::ParameterEvent;
 shared_ptr<system_modes::ModeMonitor> monitor;
 
 void transition_callback(
-  const TransitionEvent::SharedPtr msg,
+  const TransitionEvent::ConstSharedPtr msg,
   const string & node_name)
 {
   monitor->inference()->update_state(node_name, msg->goal_state.id);
 }
 
 void mode_change_callback(
-  const ModeEvent::SharedPtr msg,
+  const ModeEvent::ConstSharedPtr msg,
   const string & node_name)
 {
   try {
@@ -74,14 +74,14 @@ void mode_change_callback(
 }
 
 void transition_request_callback(
-  const TransitionEvent::SharedPtr msg,
+  const TransitionEvent::ConstSharedPtr msg,
   const string & node_name)
 {
   monitor->inference()->update_target(node_name, StateAndMode(msg->goal_state.id, ""));
 }
 
 void mode_request_callback(
-  const ModeEvent::SharedPtr msg,
+  const ModeEvent::ConstSharedPtr msg,
   const string & node_name)
 {
   monitor->inference()->update_target(
@@ -90,7 +90,7 @@ void mode_request_callback(
 }
 
 void
-parameter_event_callback(const ParameterEvent::SharedPtr event)
+parameter_event_callback(const ParameterEvent::ConstSharedPtr event)
 {
   for (auto p : event->new_parameters) {
     auto param = rclcpp::Parameter::from_parameter_msg(p);
@@ -133,7 +133,7 @@ int main(int argc, char * argv[])
     string mode_request_topic = "/" + node + "/mode_request_info";
 
     // Callback for lifecycle transitions
-    function<void(TransitionEvent::SharedPtr)> state_callback =
+    function<void(TransitionEvent::ConstSharedPtr)> state_callback =
       bind(transition_callback, _1, node);
     auto state_sub = monitor->create_subscription<TransitionEvent>(
       lifecycle_topic,
@@ -142,7 +142,7 @@ int main(int argc, char * argv[])
     state_sub_.push_back(state_sub);
 
     // Callback for mode transitions
-    function<void(ModeEvent::SharedPtr)> mode_callback =
+    function<void(ModeEvent::ConstSharedPtr)> mode_callback =
       bind(mode_change_callback, _1, node);
     auto mode_sub = monitor->create_subscription<ModeEvent>(
       mode_topic,
@@ -175,7 +175,7 @@ int main(int argc, char * argv[])
     string mode_request_topic = "/" + system + "/mode_request_info";
 
     // Callback for lifecycle transitions request info
-    function<void(TransitionEvent::SharedPtr)> state_callback =
+    function<void(TransitionEvent::ConstSharedPtr)> state_callback =
       bind(transition_request_callback, _1, system);
     auto state_sub = monitor->create_subscription<TransitionEvent>(
       lifecycle_request_topic,
@@ -184,7 +184,7 @@ int main(int argc, char * argv[])
     state_request_sub_.push_back(state_sub);
 
     // Callback for mode transitions request info
-    function<void(ModeEvent::SharedPtr)> mode_callback =
+    function<void(ModeEvent::ConstSharedPtr)> mode_callback =
       bind(mode_request_callback, _1, system);
     auto mode_sub = monitor->create_subscription<ModeEvent>(
       mode_request_topic,

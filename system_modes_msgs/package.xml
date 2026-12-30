@@ -10,7 +10,7 @@
   <maintainer email="github@norro.de">Arne Nordmann</maintainer>
   <license>Apache-2.0</license>
 
-  <url type="website">https://micro.ros.org/docs/concepts/client_library/lifecycle_and_system_modes/</url>
+  <url type="website">https://github.com/micro-ROS/system_modes/tree/master/system_modes_msgs#readme</url>
   <url type="repository">https://github.com/micro-ROS/system_modes</url>
   <url type="bugtracker">https://github.com/micro-ROS/system_modes/issues</url>
 

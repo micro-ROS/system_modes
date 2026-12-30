@@ -20,7 +20,6 @@ rosidl_generate_interfaces(${PROJECT_NAME}
   "srv/ChangeMode.srv"
   "srv/GetMode.srv"
   "srv/GetAvailableModes.srv"
-  ADD_LINTER_TESTS
 )
 
 if(BUILD_TESTING)

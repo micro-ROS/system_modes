@@ -35,6 +35,7 @@ jobs:
   build:
     needs: matrix
     name: build (ubuntu, ${{ matrix.ros_distribution }})
+    timeout-minutes: 45
     runs-on: ubuntu-${{ matrix.ubuntu_version }}
     container: ubuntu:${{ matrix.ubuntu_version }}
     strategy:
@@ -55,7 +56,7 @@ jobs:
         colcon-defaults: |
           {
             "build": {
-              "mixin": ["coverage-gcc", "coverage-pytest"]
+              "mixin": ["coverage-gcc"]
             },
             "test": {
               "mixin": ["coverage-pytest"]

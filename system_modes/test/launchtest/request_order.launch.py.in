@@ -164,20 +164,21 @@ class TestRequestOrder(unittest.TestCase):
             result.append(future.result())
         return '%s.%s' % (result[0].current_state.label, result[1].current_mode)
 
-    def monitor_reports(self, mode_monitor, system):
-        output = ''.join(e.text.decode() for e in self.proc_output[mode_monitor])
+    def monitor_reports(self, proc_output, mode_monitor, system):
+        output = ''.join(e.text.decode() for e in proc_output[mode_monitor])
         output = re.sub(r'\x1b\[[0-9;]*[a-zA-Z]', '', output)
         # Columns: part, target state, actual state, target mode, actual mode
         lines = re.findall(r'^ *%s \|.*\|.*\|.*\|.*\|' % system, output, re.MULTILINE)
         columns = [c.strip().replace('(*)', '') for c in lines[-1].split('|')]
         return '%s.%s' % (columns[2], columns[4])
 
-    def check(self, mode_monitor, **expected):
+    def check(self, proc_output, mode_monitor, **expected):
         """Expect manager and monitor to settle at the given state and mode."""
         def reported():
             return {
                 'manager': {s: self.manager_reports(s) for s in expected},
-                'monitor': {s: self.monitor_reports(mode_monitor, s) for s in expected}}
+                'monitor': {s: self.monitor_reports(proc_output, mode_monitor, s)
+                            for s in expected}}
         expected_reports = {'manager': expected, 'monitor': expected}
         self.wait_for(lambda: reported() == expected_reports, 3 * INFERENCE_PERIOD)
         self.assertEqual(reported(), expected_reports)
@@ -195,22 +196,22 @@ class TestRequestOrder(unittest.TestCase):
             self.request_state('system', ACTIVE)
         self.nodes_in_heavy()
 
-    def test_transition_request_before_mode_request(self, mode_monitor):
+    def test_transition_request_before_mode_request(self, proc_output, mode_monitor):
         self.request_heavy(transition_first=True)
-        self.check(mode_monitor, system='active.AA', robot='active.HEAVY')
+        self.check(proc_output, mode_monitor, system='active.AA', robot='active.HEAVY')
 
-    def test_mode_request_before_transition_request(self, mode_monitor):
+    def test_mode_request_before_transition_request(self, proc_output, mode_monitor):
         self.request_heavy(transition_first=False)
-        self.check(mode_monitor, system='active.AA', robot='active.HEAVY')
+        self.check(proc_output, mode_monitor, system='active.AA', robot='active.HEAVY')
 
-    def test_activation_without_mode_request(self, mode_monitor):
+    def test_activation_without_mode_request(self, proc_output, mode_monitor):
         """A plain activation leads to the default mode, not to a former mode."""
         self.request_heavy(transition_first=True)
         self.request_state('system', INACTIVE)
         self.request_state('system', ACTIVE)
         self.request_mode('robot', '__DEFAULT__')
         self.nodes_in_default()
-        self.check(mode_monitor, system='active.__DEFAULT__', robot='active.__DEFAULT__')
+        self.check(proc_output, mode_monitor, system='active.__DEFAULT__', robot='active.__DEFAULT__')
 
     def deactivate_part0(self):
         """Switch from HEAVY to __DEFAULT__, in which part0 is inactive."""
@@ -224,15 +225,15 @@ class TestRequestOrder(unittest.TestCase):
         self.set_node('part2', ACTIVE, foo=0.1)
         self.publish_state('part0', 'transition_event', INACTIVE)
 
-    def test_mode_event_after_deactivation(self, mode_monitor):
+    def test_mode_event_after_deactivation(self, proc_output, mode_monitor):
         """A late mode event does not make an inactive node active."""
         self.deactivate_part0()
         self.publish_mode('part0', 'mode_event', 'FOO')
-        self.check(mode_monitor, system='active.__DEFAULT__', robot='active.__DEFAULT__')
+        self.check(proc_output, mode_monitor, system='active.__DEFAULT__', robot='active.__DEFAULT__')
 
-    def test_parameter_change_after_deactivation(self, mode_monitor):
+    def test_parameter_change_after_deactivation(self, proc_output, mode_monitor):
         """Parameters that match a mode do not make an inactive node active."""
         self.deactivate_part0()
         self.set_parameters('part0', foo=0.1, bar='WARN')
         self.spin(2 * INFERENCE_PERIOD)
-        self.check(mode_monitor, system='active.__DEFAULT__', robot='active.__DEFAULT__')
+        self.check(proc_output, mode_monitor, system='active.__DEFAULT__', robot='active.__DEFAULT__')

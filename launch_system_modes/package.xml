@@ -10,18 +10,20 @@
     handlers for system modes.
   </description>
   <maintainer email="github@norro.de">Arne Nordmann</maintainer>
-  <license>Apache License 2.0</license>
+  <license>Apache-2.0</license>
+
+  <url type="website">https://github.com/micro-ROS/system_modes/tree/master/launch_system_modes#readme</url>
+  <url type="repository">https://github.com/micro-ROS/system_modes</url>
+  <url type="bugtracker">https://github.com/micro-ROS/system_modes/issues</url>
 
   <author email="github@norro.de">Arne Nordmann</author>
   <author email="ralph.lange@de.bosch.com">Ralph Lange</author>
 
-  <depend>ament_index_python</depend>
   <depend>launch</depend>
   <depend>launch_ros</depend>
   <depend>lifecycle_msgs</depend>
   <depend>system_modes_msgs</depend>
   <depend>rclpy</depend>
-  <depend>python3-yaml</depend>
 
   <test_depend>ament_copyright</test_depend>
   <test_depend>ament_flake8</test_depend>

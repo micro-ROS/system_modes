@@ -4,6 +4,7 @@ from lifecycle_msgs.msg import TransitionEvent
 from lifecycle_msgs.srv import ChangeState
 from rcl_interfaces.msg import SetParametersResult
 import rclpy
+from rclpy.executors import ExternalShutdownException
 from rclpy.executors import SingleThreadedExecutor
 from rclpy.node import Node
 from rclpy.parameter import Parameter
@@ -73,13 +74,13 @@ class LifecycleClient(Node):
         super().__init__('system_modes_test_client')
 
         self.clis = self.create_client(ChangeState, '/sys/change_state')
-        while not self.clis.wait_for_service(timeout_sec=1.0):
-            self.get_logger().info('service not available, waiting again...')
+        if not self.clis.wait_for_service(timeout_sec=10.0):
+            raise TimeoutError('Service unavailable: %s' % self.clis.srv_name)
         self.reqs = ChangeState.Request()
 
         self.clim = self.create_client(ChangeMode, '/sys/change_mode')
-        while not self.clim.wait_for_service(timeout_sec=1.0):
-            self.get_logger().info('service not available, waiting again...')
+        if not self.clim.wait_for_service(timeout_sec=10.0):
+            raise TimeoutError('Service unavailable: %s' % self.clim.srv_name)
         self.reqm = ChangeMode.Request()
 
         self.ready = True
@@ -135,9 +136,10 @@ def main(args=None):
             executor.shutdown()
             node_a.destroy_node()
             node_b.destroy_node()
+    except (ExternalShutdownException, KeyboardInterrupt):
+        pass
     finally:
-        rclpy.shutdown()
-    return 0
+        rclpy.try_shutdown()
 
 
 if __name__ == '__main__':

@@ -8,9 +8,9 @@
     package.
   </description>
   <maintainer email="github@norro.de">Arne Nordmann</maintainer>
-  <license>Apache License 2.0</license>
+  <license>Apache-2.0</license>
 
-  <url type="website">https://micro.ros.org/docs/concepts/client_library/lifecycle_and_system_modes/</url>
+  <url type="website">https://github.com/micro-ROS/system_modes/tree/master/system_modes_examples#readme</url>
   <url type="repository">https://github.com/micro-ROS/system_modes</url>
   <url type="bugtracker">https://github.com/micro-ROS/system_modes/issues</url>
 
@@ -24,7 +24,9 @@
   <depend>system_modes_msgs</depend>
   <depend>system_modes</depend>
 
+  <exec_depend>ament_index_python</exec_depend>
   <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
   <exec_depend>ros2launch</exec_depend>
   <exec_depend>launch_system_modes</exec_depend>
 

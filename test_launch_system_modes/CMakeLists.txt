@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.5)
+cmake_minimum_required(VERSION 3.20)
 project(test_launch_system_modes)
 
 # find dependencies
@@ -40,10 +40,4 @@ if(BUILD_TESTING)
     ENV)
 endif()
 
-ament_export_include_directories(include)
-ament_export_libraries(mode)
-ament_export_dependencies(rclcpp)
-ament_export_dependencies(rclcpp_lifecycle)
-ament_export_dependencies(lifecycle_msgs)
-ament_export_dependencies(system_modes_msgs)
 ament_package()

@@ -19,16 +19,15 @@
 #include <string>
 #include <vector>
 #include <memory>
+#include <utility>
 
 #include <lifecycle_msgs/msg/state.hpp>
 #include <lifecycle_msgs/msg/transition_event.hpp>
 
 #include "system_modes_msgs/msg/mode_event.hpp"
 
-using std::function;
 using std::map;
 using std::mutex;
-using std::placeholders::_1;
 using std::string;
 using std::vector;
 
@@ -103,22 +102,22 @@ ModeObserver::observe(const std::string & part_name)
   std::unique_lock<shared_mutex> lock(mutex_);
   cache_[part_name] = initial;
 
-  // Set up transition subscriber and mode event subscriber for continuous observation
+  // Keep the virtual callback signatures and transfer ownership from each subscription.
   topic = part_name + "/transition_event";
-  function<void(TransitionEvent::SharedPtr)> transition_cb =
-    bind(&ModeObserver::transition_callback, this, _1, part_name);
   auto state_sub = node_handle_.lock()->create_subscription<TransitionEvent>(
     topic,
     rclcpp::SystemDefaultsQoS(),
-    transition_cb);
+    [this, part_name](TransitionEvent::UniquePtr msg) {
+      transition_callback(std::move(msg), part_name);
+    });
   state_subs_.emplace(part_name, state_sub);
   topic = part_name + "/mode_event";
-  function<void(ModeEvent::SharedPtr)> mode_cb =
-    bind(&ModeObserver::mode_event_callback, this, _1, part_name);
   auto mode_sub = node_handle_.lock()->create_subscription<ModeEvent>(
     topic,
     rclcpp::SystemDefaultsQoS(),
-    mode_cb);
+    [this, part_name](ModeEvent::UniquePtr msg) {
+      mode_event_callback(std::move(msg), part_name);
+    });
   mode_subs_.emplace(part_name, mode_sub);
 }
 

@@ -182,6 +182,7 @@ if(BUILD_TESTING)
   install(TARGETS modes_observer_test_node DESTINATION lib/${PROJECT_NAME})
 
   # Launch Tests
+  find_package(ament_cmake_ros REQUIRED)
   find_package(launch_testing_ament_cmake REQUIRED)
   find_package(Python3 REQUIRED COMPONENTS Interpreter)
   set(launch_tests
@@ -204,11 +205,16 @@ if(BUILD_TESTING)
         "test/${test_name}.launch.py"
         @ONLY
       )
+    set(test_runner)
+    if(NOT WIN32 AND test_name STREQUAL "manager_service_results")
+      # request_order also uses the robot hierarchy and publishes lifecycle events for it.
+      set(test_runner RUNNER "${ament_cmake_ros_DIR}/run_test_isolated.py")
+    endif()
     add_launch_test(
       "${CMAKE_CURRENT_BINARY_DIR}/test/${test_name}.launch.py"
       TARGET "${test_name}"
       TIMEOUT 60
-      ENV
+      ${test_runner}
     )
   endforeach()
 endif()

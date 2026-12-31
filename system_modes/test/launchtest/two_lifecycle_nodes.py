@@ -1,5 +1,3 @@
-from time import sleep
-
 from lifecycle_msgs.srv import ChangeState
 from rcl_interfaces.msg import SetParametersResult
 
@@ -71,16 +69,16 @@ class LifecycleClient(Node):
     def configure_system(self):
         self.reqs.transition.id = 1
         self.reqs.transition.label = 'configure'
-        self.future = self.clis.call_async(self.reqs)
+        return self.clis.call_async(self.reqs)
 
     def activate_system(self):
         self.reqs.transition.id = 3
         self.reqs.transition.label = 'activate'
-        self.future = self.clis.call_async(self.reqs)
+        return self.clis.call_async(self.reqs)
 
     def change_mode(self, mode):
         self.reqm.mode_name = mode
-        self.future = self.clim.call_async(self.reqm)
+        return self.clim.call_async(self.reqm)
 
 
 def main(args=None):
@@ -94,23 +92,24 @@ def main(args=None):
         executor.add_node(node_b)
 
         lc = LifecycleClient()
+        executor.add_node(lc)
 
         try:
-            lc.configure_system()
-            executor.spin_once(timeout_sec=1)
-            executor.spin_once(timeout_sec=1)
-            sleep(2)  # give the system some time to converge
-
-            lc.activate_system()
-            executor.spin_once(timeout_sec=1)
-            executor.spin_once(timeout_sec=1)
-            executor.spin_once(timeout_sec=1)
-            sleep(2)  # give the system some time to converge
-
-            lc.change_mode('CC')
+            for operation, request in (
+                ('configure', lc.configure_system),
+                ('activate', lc.activate_system),
+                ('change mode', lambda: lc.change_mode('CC')),
+            ):
+                future = request()
+                executor.spin_until_future_complete(future, timeout_sec=8)
+                if not future.done():
+                    raise TimeoutError(f'System {operation} did not respond')
+                if not future.result().success:
+                    raise RuntimeError(f'System {operation} failed')
             executor.spin()
         finally:
             executor.shutdown()
+            lc.destroy_node()
             node_a.destroy_node()
             node_b.destroy_node()
     except (ExternalShutdownException, KeyboardInterrupt):

@@ -1,0 +1,25 @@
+[workspace]
+name = "system-modes-native-ci"
+channels = ["https://prefix.dev/robostack-rolling", "conda-forge"]
+platforms = [{ name = "macos-15-arm64", subdir = "osx-arm64", macos = "15.0" }, "win-64"]
+
+[dependencies]
+cmake = "*"
+colcon-common-extensions = "*"
+pytest = "*"
+ros2-ament-cmake = "*"
+ros2-ament-cmake-gmock = "*"
+ros2-ament-cmake-gtest = "*"
+ros2-ament-cmake-ros = "*"
+ros2-ament-lint-common = "*"
+ros2-launch-testing-ament-cmake = "*"
+ros2-launch-testing-ros = "*"
+ros2-ros-base = "*"
+ros2-rosidl-default-generators = "*"
+
+[target.osx-arm64.dependencies]
+cxx-compiler = "*"
+make = "*"
+
+[target.win-64.dependencies]
+vs2022_win-64 = "*"

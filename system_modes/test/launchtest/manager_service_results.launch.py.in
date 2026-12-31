@@ -8,7 +8,7 @@ from ament_index_python.packages import get_package_prefix
 from launch import LaunchDescription
 from launch_testing.actions import ReadyToTest
 from launch_testing.util import KeepAliveProc
-from lifecycle_msgs.msg import Transition
+from lifecycle_msgs.msg import State, Transition
 from lifecycle_msgs.srv import ChangeState, GetState
 from rcl_interfaces.msg import SetParametersResult
 import rclpy
@@ -105,6 +105,9 @@ class TestManagerServiceResults(unittest.TestCase):
         """Recover a nested mode and reject unsuccessful downstream requests."""
         manager = self.start_manager()
         self.assertTrue(self.change_state(Transition.TRANSITION_CONFIGURE))
+        for part in self.parts:
+            state = self.call(GetState, f'/{part}/get_state', GetState.Request()).current_state
+            self.assertEqual(state.id, State.PRIMARY_STATE_INACTIVE, part)
         self.assertTrue(self.change_mode('robot', 'HEAVY'))
         self.wait_for(lambda: self.reported_mode('robot') == 'HEAVY')
         self.assertFalse(self.change_state(Transition.TRANSITION_CONFIGURE))

@@ -206,7 +206,7 @@ if(BUILD_TESTING)
         @ONLY
       )
     set(test_runner)
-    if(test_name STREQUAL "manager_service_results")
+    if(NOT WIN32 AND test_name STREQUAL "manager_service_results")
       # request_order also uses the robot hierarchy and publishes lifecycle events for it.
       set(test_runner RUNNER "${ament_cmake_ros_DIR}/run_test_isolated.py")
     endif()

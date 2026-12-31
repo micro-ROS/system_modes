@@ -4,7 +4,8 @@ This document is a declaration of software quality for the `system_modes` packag
 
 The package `system_modes` claims to be in the **Quality Level 4** category.
 
-It does not meet Quality Level 3: the version is not yet stable (< 1.0.0, requirement 1.ii), and Windows, a tier 1 platform, is not supported. See also the known issues in the [README](../README.md#known-issueslimitations).
+The version is below 1.0.0 (requirement 1.ii for Quality Level 3). See also
+the known issues in the [README](../README.md#known-issueslimitations).
 
 Below are the rationales, notes, and caveats for this claim, organized by each requirement listed in the [Package Quality Categories in REP-2004](https://www.ros.org/reps/rep-2004.html).
 
@@ -41,7 +42,8 @@ This package uses DCO as its confirmation of contributor origin policy. More inf
 
 ### Continuous Integration [2.iv]
 
-All pull requests must pass CI. CI builds and tests on Ubuntu for all supported ROS distributions, but not on Windows or macOS.
+CI builds and tests pull requests on Ubuntu for all supported ROS distributions.
+The native workflow builds and tests Rolling on Windows x64 and macOS arm64.
 Latest build results can be seen [here](https://github.com/micro-ROS/system_modes/actions).
 
 ### Documentation Policy [2.v]
@@ -107,7 +109,9 @@ The `system_modes_msgs` package provides the message and service definitions of 
 
 ## Platform Support [6]
 
-`system_modes` builds and is tested on Ubuntu. Windows and macOS are not supported, see [#35](https://github.com/micro-ROS/system_modes/issues/35) and [#86](https://github.com/micro-ROS/system_modes/issues/86).
+`system_modes` builds and is tested on Ubuntu. The Windows x64 and macOS
+arm64 checks use a RoboStack Rolling underlay. The service tests include
+the manager's `change_state` response and the resulting node states.
 
 ## Security
 

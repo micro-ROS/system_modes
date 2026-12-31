@@ -65,6 +65,8 @@ standards, e.g., ISO 26262.
 ## How to Build, Test, Install, and Use
 
 On Ubuntu, the CI workflow builds and tests Humble, Jazzy, Lyrical, and Rolling.
+The [native CI workflow](.github/workflows/native.yaml) builds and tests
+Rolling on Windows x64 and macOS arm64 with a RoboStack underlay.
 These instructions describe the current `master` branch. For a released version, use
 the documentation from the matching Git tag.
 

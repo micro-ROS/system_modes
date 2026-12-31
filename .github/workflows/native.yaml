@@ -2,7 +2,7 @@ name: ROS 2 native CI
 
 on:
   push:
-    branches: [master, fix/native-platform-builds]
+    branches: [master]
   pull_request:
     branches: [master]
   workflow_dispatch:

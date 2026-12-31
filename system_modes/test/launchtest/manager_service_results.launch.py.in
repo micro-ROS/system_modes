@@ -112,8 +112,15 @@ class TestManagerServiceResults(unittest.TestCase):
         self.wait_for(lambda: self.reported_mode('robot') == 'HEAVY')
         self.assertFalse(self.change_state(Transition.TRANSITION_CONFIGURE))
         self.assertEqual(self.reported_mode('robot'), 'HEAVY')
-        self.stop_manager(manager)
 
+        # A terminated process can leave its services visible until discovery expires.
+        old_manager = self.driver.create_client(GetMode, '/robot/get_mode')
+        try:
+            self.assertTrue(old_manager.wait_for_service(timeout_sec=5))
+            self.stop_manager(manager)
+            self.wait_for(lambda: not old_manager.service_is_ready(), seconds=30)
+        finally:
+            self.driver.destroy_client(old_manager)
         self.start_manager()
         self.wait_for(lambda: self.reported_mode('robot') == 'HEAVY')
         self.assertEqual(self.reported_mode('system'), 'AA')

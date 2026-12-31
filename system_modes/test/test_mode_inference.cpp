@@ -40,14 +40,12 @@ using lifecycle_msgs::msg::State;
    Testing parsing of mode files
  */
 TEST(TestModeFilesParse, parsing) {
-  ModeInference * inference;
-
   EXPECT_THROW(
-    inference = new ModeInference(MODE_FILE_WRONG),
+    ModeInference{MODE_FILE_WRONG},
     std::out_of_range);
 
-  EXPECT_NO_THROW(inference = new ModeInference(MODE_FILE_CORRECT));
-  EXPECT_EQ(3u, inference->get_all_parts().size());
+  ModeInference inference(MODE_FILE_CORRECT);
+  EXPECT_EQ(3u, inference.get_all_parts().size());
 }
 
 TEST(TestModeFilesParse, rejects_unknown_part_reference) {
@@ -59,26 +57,24 @@ TEST(TestModeFilesParse, rejects_unknown_mode_reference) {
 }
 
 TEST(TestModeFilesParse, initialization) {
-  ModeInference * inference;
-
-  EXPECT_NO_THROW(inference = new ModeInference(MODE_FILE_CORRECT));
+  ModeInference inference(MODE_FILE_CORRECT);
 
   // parts
-  EXPECT_EQ(3u, inference->get_all_parts().size());
-  EXPECT_EQ(2u, inference->get_nodes().size());
-  EXPECT_EQ(1u, inference->get_systems().size());
+  EXPECT_EQ(3u, inference.get_all_parts().size());
+  EXPECT_EQ(2u, inference.get_nodes().size());
+  EXPECT_EQ(1u, inference.get_systems().size());
 
   // number of modes
-  EXPECT_EQ(3u, inference->get_available_modes("system").size());
-  EXPECT_EQ(3u, inference->get_available_modes("part0").size());
-  EXPECT_EQ(3u, inference->get_available_modes("part1").size());
+  EXPECT_EQ(3u, inference.get_available_modes("system").size());
+  EXPECT_EQ(3u, inference.get_available_modes("part0").size());
+  EXPECT_EQ(3u, inference.get_available_modes("part1").size());
 
   // default modes
-  auto mode = inference->get_mode("system", "__DEFAULT__");
+  auto mode = inference.get_mode("system", "__DEFAULT__");
   EXPECT_EQ(2u, mode->get_parts().size());
   EXPECT_EQ(State::PRIMARY_STATE_INACTIVE, mode->get_part_mode("part0").state);
   EXPECT_EQ(State::PRIMARY_STATE_ACTIVE, mode->get_part_mode("part1").state);
-  mode = inference->get_mode("part0", "__DEFAULT__");
+  mode = inference.get_mode("part0", "__DEFAULT__");
   EXPECT_EQ(2u, mode->get_parameters().size());
   EXPECT_EQ(0.1, mode->get_parameter("foo").as_double());
   EXPECT_EQ("WARN", mode->get_parameter("bar").as_string());

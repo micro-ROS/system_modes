@@ -185,6 +185,14 @@ if(BUILD_TESTING)
   find_package(ament_cmake_ros REQUIRED)
   find_package(launch_testing_ament_cmake REQUIRED)
   find_package(Python3 REQUIRED COMPONENTS Interpreter)
+  foreach(DRIVE_BASE_STATE active inactive)
+    configure_file(
+      "test/launchtest/actuation_modes.yaml.in"
+      "test/actuation_${DRIVE_BASE_STATE}_modes.yaml"
+      @ONLY
+    )
+  endforeach()
+  file(TO_CMAKE_PATH "${CMAKE_CURRENT_BINARY_DIR}/test" ACTUATION_MODELS_DIR)
   set(launch_tests
     "two_lifecycle_nodes"           # Mode Manager with Lifecycle Nodes
     "two_mixed_nodes"               # Mode Manager with Lifecycle and non-Lifecycle Nodes

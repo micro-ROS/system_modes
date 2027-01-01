@@ -35,14 +35,15 @@ class TestManagerServiceResults(unittest.TestCase):
         self.addCleanup(self.driver.destroy_node)
         self.executor.add_node(self.driver)
         self.parts = {}
-        for name in ('part0', 'part1', 'part2'):
-            part = LifecycleNode(name)
-            part.declare_parameter('foo', 0.0)
-            if name != 'part2':
-                part.declare_parameter('bar', 'WARN')
-            self.parts[name] = part
-            self.executor.add_node(part)
-            self.addCleanup(self.destroy_part, name)
+
+    def add_part(self, name, **parameters):
+        namespace, _, node_name = name.rpartition('/')
+        part = LifecycleNode(node_name, namespace=namespace)
+        for parameter, value in parameters.items():
+            part.declare_parameter(parameter, value)
+        self.parts[name] = part
+        self.executor.add_node(part)
+        self.addCleanup(self.destroy_part, name)
 
     def destroy_part(self, name):
         part = self.parts.pop(name, None)
@@ -50,11 +51,10 @@ class TestManagerServiceResults(unittest.TestCase):
             self.executor.remove_node(part)
             part.destroy_node()
 
-    def start_manager(self):
+    def start_manager(self, model_file='@MODE_FILE_NESTED@'):
         executable = Path(get_package_prefix('system_modes')) / 'lib/system_modes/mode_manager'
         if os.name == 'nt':
             executable = executable.with_suffix('.exe')
-        model_file = '@MODE_FILE_NESTED@'
         process = subprocess.Popen(
             [str(executable), '--ros-args', '--log-level', 'warn',
              '-p', f'modelfile:={model_file}'])
@@ -85,10 +85,10 @@ class TestManagerServiceResults(unittest.TestCase):
         self.assertTrue(future.done(), client.srv_name)
         return future.result()
 
-    def change_state(self, transition):
+    def change_state(self, transition, system='robot'):
         request = ChangeState.Request()
         request.transition.id = transition
-        return self.call(ChangeState, '/robot/change_state', request).success
+        return self.call(ChangeState, f'/{system}/change_state', request).success
 
     def change_mode(self, part, mode):
         return self.call(
@@ -96,6 +96,9 @@ class TestManagerServiceResults(unittest.TestCase):
 
     def reported_mode(self, part):
         return self.call(GetMode, f'/{part}/get_mode', GetMode.Request()).current_mode
+
+    def reported_state(self, part):
+        return self.call(GetState, f'/{part}/get_state', GetState.Request()).current_state.id
 
     def wait_for_mode(self, part, expected_mode, seconds=8):
         client = self.driver.create_client(GetMode, f'/{part}/get_mode')
@@ -135,11 +138,13 @@ class TestManagerServiceResults(unittest.TestCase):
 
     def test_confirmed_changes_and_manager_restart(self):
         """Recover a nested mode and reject unsuccessful downstream requests."""
+        self.add_part('part0', foo=0.0, bar='WARN')
+        self.add_part('part1', foo=0.0, bar='WARN')
+        self.add_part('part2', foo=0.0)
         manager = self.start_manager()
         self.assertTrue(self.change_state(Transition.TRANSITION_CONFIGURE))
         for part in self.parts:
-            state = self.call(GetState, f'/{part}/get_state', GetState.Request()).current_state
-            self.assertEqual(state.id, State.PRIMARY_STATE_INACTIVE, part)
+            self.assertEqual(self.reported_state(part), State.PRIMARY_STATE_INACTIVE, part)
         self.assertTrue(self.change_mode('robot', 'HEAVY'))
         self.wait_for_mode('robot', 'HEAVY')
         self.assertFalse(self.change_state(Transition.TRANSITION_CONFIGURE))
@@ -150,8 +155,7 @@ class TestManagerServiceResults(unittest.TestCase):
         self.wait_for_mode('robot', 'HEAVY', seconds=20)
         self.assertEqual(self.reported_mode('system'), 'AA')
         self.assertEqual(self.reported_mode('part0'), 'FOO')
-        state = self.call(GetState, '/robot/get_state', GetState.Request()).current_state
-        self.assertEqual(state.label, 'active')
+        self.assertEqual(self.reported_state('robot'), State.PRIMARY_STATE_ACTIVE)
 
         # Wait for the first publication, then start a late-joining subscriber.
         events = []
@@ -175,3 +179,39 @@ class TestManagerServiceResults(unittest.TestCase):
         self.assertFalse(self.change_mode('part0', '__DEFAULT__'))
         self.destroy_part('part0')
         self.assertFalse(self.change_mode('part0', 'FOO'))
+
+    def start_actuation(self, drive_base_state):
+        self.add_part('drive_base', max_speed=0.0, controller='none')
+        self.add_part('left/manipulator', max_torque=0.0)
+        self.add_part('right/manipulator', max_torque=0.0)
+        model = Path('@ACTUATION_MODELS_DIR@') / f'actuation_{drive_base_state}_modes.yaml'
+        self.start_manager(model)
+        self.assertTrue(self.change_state(Transition.TRANSITION_CONFIGURE, 'actuation'))
+
+    def test_change_mode_with_inactive_parts(self):
+        """Switch to LEFT while leaving the right manipulator inactive."""
+        self.start_actuation('active')
+        self.assertTrue(self.change_state(Transition.TRANSITION_ACTIVATE, 'actuation'))
+        self.wait_for_mode('actuation', '__DEFAULT__')
+        self.assertEqual(self.reported_state('left/manipulator'), State.PRIMARY_STATE_INACTIVE)
+
+        self.assertTrue(self.change_mode('actuation', 'LEFT'))
+        self.wait_for_mode('actuation', 'LEFT')
+        self.assertEqual(self.reported_state('actuation'), State.PRIMARY_STATE_ACTIVE)
+        self.assertEqual(self.reported_state('drive_base'), State.PRIMARY_STATE_ACTIVE)
+        self.assertEqual(self.reported_state('left/manipulator'), State.PRIMARY_STATE_ACTIVE)
+        self.assertEqual(self.reported_state('right/manipulator'), State.PRIMARY_STATE_INACTIVE)
+
+    def test_default_mode_with_all_parts_inactive(self):
+        """Configure and activate the system while keeping all children inactive."""
+        self.start_actuation('inactive')
+        self.assertEqual(self.reported_state('actuation'), State.PRIMARY_STATE_INACTIVE)
+        self.assertEqual(self.reported_mode('actuation'), '')
+        for part in self.parts:
+            self.assertEqual(self.reported_state(part), State.PRIMARY_STATE_INACTIVE, part)
+
+        self.assertTrue(self.change_state(Transition.TRANSITION_ACTIVATE, 'actuation'))
+        self.wait_for_mode('actuation', '__DEFAULT__')
+        self.assertEqual(self.reported_state('actuation'), State.PRIMARY_STATE_ACTIVE)
+        for part in self.parts:
+            self.assertEqual(self.reported_state(part), State.PRIMARY_STATE_INACTIVE, part)

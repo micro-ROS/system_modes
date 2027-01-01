@@ -1,0 +1,41 @@
+actuation:
+  ros__parameters:
+    type: system
+    parts:
+      drive_base
+      left/manipulator
+      right/manipulator
+    modes:
+      __DEFAULT__:
+        drive_base: @DRIVE_BASE_STATE@.__DEFAULT__
+        left/manipulator: inactive.__DEFAULT__
+        right/manipulator: inactive.__DEFAULT__
+      LEFT:
+        left/manipulator: active.__DEFAULT__
+      RIGHT:
+        right/manipulator: active.__DEFAULT__
+
+drive_base:
+  ros__parameters:
+    type: node
+    modes:
+      __DEFAULT__:
+        ros__parameters:
+          max_speed: 0.1
+          controller: PID
+
+left/manipulator:
+  ros__parameters:
+    type: node
+    modes:
+      __DEFAULT__:
+        ros__parameters:
+          max_torque: 0.1
+
+right/manipulator:
+  ros__parameters:
+    type: node
+    modes:
+      __DEFAULT__:
+        ros__parameters:
+          max_torque: 0.11

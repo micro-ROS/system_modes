@@ -60,6 +60,7 @@ jobs:
         ref: ${{ github.event.pull_request.head.sha || github.sha }}
         package-name: "launch_system_modes system_modes system_modes_examples system_modes_msgs test_launch_system_modes"
         target-ros2-distro: ${{ matrix.ros_distribution }}
+        coverage-result: false
         colcon-defaults: |
           {
             "build": {
@@ -70,11 +71,22 @@ jobs:
             }
           }
         colcon-mixin-repository: https://raw.githubusercontent.com/colcon/colcon-mixin-repository/master/index.yaml
-    - name: Install GPG for Codecov verification
-      run: sudo apt-get install --no-install-recommends --yes gpg
+    - name: Collect coverage reports
+      shell: bash
+      run: |
+        sudo apt-get install --no-install-recommends --yes gcovr gpg
+        package_dir=$(colcon list --base-paths ros_ws/src --packages-select system_modes --paths-only)
+        test -d "$package_dir"
+        build_dir="$GITHUB_WORKSPACE/ros_ws/build"
+        test -s "$build_dir/launch_system_modes/coverage.xml"
+        cd "$(dirname "$package_dir")"
+        gcovr --root . --filter 'system_modes/(src|include)/' \
+          --xml "$build_dir/system_modes/coverage.xml" "$build_dir/system_modes"
+        test -s "$build_dir/system_modes/coverage.xml"
     - uses: codecov/codecov-action@v7.2.0
       with:
-        files: ros_ws/lcov/total_coverage.info
+        files: ros_ws/build/system_modes/coverage.xml,ros_ws/build/launch_system_modes/coverage.xml
+        disable_search: true
         # Authenticate uploads from protected master. Fork PRs use tokenless uploads.
         use_oidc: ${{ github.ref == 'refs/heads/master' }}
         fail_ci_if_error: true

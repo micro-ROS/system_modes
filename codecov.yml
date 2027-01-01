@@ -1,6 +1,10 @@
 codecov:
   allow_pseudo_compare: false
 
+parsers:
+  cobertura:
+    partials_as_hits: true
+
 ignore:
   - "system_modes_examples"
   - "system_modes/test"

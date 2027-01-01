@@ -73,6 +73,8 @@ jobs:
         colcon-mixin-repository: https://raw.githubusercontent.com/colcon/colcon-mixin-repository/master/index.yaml
     - name: Collect coverage reports
       shell: bash
+      env:
+        COVERAGE_DISTRO: ${{ matrix.ros_distribution }}
       run: |
         sudo apt-get install --no-install-recommends --yes gcovr gpg
         package_dir=$(colcon list --base-paths ros_ws/src --packages-select system_modes --paths-only)
@@ -80,9 +82,12 @@ jobs:
         build_dir="$GITHUB_WORKSPACE/ros_ws/build"
         test -s "$build_dir/launch_system_modes/coverage.xml"
         cd "$(dirname "$package_dir")"
-        gcovr --root . --filter 'system_modes/(src|include)/' \
-          --xml "$build_dir/system_modes/coverage.xml" "$build_dir/system_modes"
+        coverage_summary=$(gcovr --root . --filter 'system_modes/(src|include)/' \
+          --exclude-throw-branches --exclude-unreachable-branches \
+          --xml "$build_dir/system_modes/coverage.xml" --print-summary "$build_dir/system_modes")
         test -s "$build_dir/system_modes/coverage.xml"
+        printf '### C++ coverage (%s)\n\n%s\n%s\n%s\n' \
+          "$COVERAGE_DISTRO" '```text' "$coverage_summary" '```' >> "$GITHUB_STEP_SUMMARY"
     - uses: codecov/codecov-action@v7.2.0
       with:
         files: ros_ws/build/system_modes/coverage.xml,ros_ws/build/launch_system_modes/coverage.xml

@@ -195,7 +195,9 @@ if(BUILD_TESTING)
     "request_order"                 # Requests and events in any order
     "manager_service_results")      # Service results and manager restart
 
-  # Launch Test: Mode Manager with Lifecycle Nodes
+  # Windows does not use ament's isolated runner. Give each launch test
+  # a domain so a timed-out process cannot answer another test's services.
+  set(windows_test_domain 100)
   foreach(test_name ${launch_tests})
     file(TO_CMAKE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/test/launchtest/${test_name}.py" TEST_NODES)
     file(TO_CMAKE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/test/launchtest/${test_name}_modes.yaml" MODELFILE)
@@ -220,6 +222,11 @@ if(BUILD_TESTING)
       TIMEOUT ${test_timeout}
       ${test_runner}
     )
+    if(WIN32)
+      set_property(TEST "${test_name}" APPEND PROPERTY
+        ENVIRONMENT "ROS_DOMAIN_ID=${windows_test_domain}")
+      math(EXPR windows_test_domain "${windows_test_domain} + 1")
+    endif()
   endforeach()
 endif()
 

@@ -36,10 +36,27 @@ jobs:
           colcon build --merge-install --event-handlers console_cohesion+
           --cmake-args -DPython3_FIND_VIRTUALENV=ONLY
       - name: Test
+        id: native_tests
+        env:
+          # Keep the Fast DDS profile instead of ROS adding its own transports.
+          ROS_AUTOMATIC_DISCOVERY_RANGE: SYSTEM_DEFAULT
+          FASTDDS_DEFAULT_PROFILES_FILE: ${{ github.workspace }}/.github/ci/fastdds-loopback.xml
         run: >-
           pixi run --manifest-path .github/ci/pixi.toml
           colcon test --merge-install --return-code-on-test-failure
-          --event-handlers console_cohesion+
+          --executor sequential --event-handlers console_cohesion+
+      - name: Report Windows process crashes
+        if: ${{ failure() && runner.os == 'Windows' && steps.native_tests.outcome == 'failure' }}
+        shell: pwsh
+        run: |
+          Get-WinEvent -FilterHashtable @{
+            LogName = 'Application'
+            ProviderName = 'Application Error'
+            Id = 1000
+            StartTime = (Get-Date).AddMinutes(-45)
+          } -ErrorAction SilentlyContinue |
+            Where-Object { $_.Message -match '\b(mode_manager|mode_monitor|drive_base|manipulator)\.exe\b' } |
+            Format-List TimeCreated, Message
       - name: Report test results
         if: ${{ !cancelled() }}
         run: pixi run --manifest-path .github/ci/pixi.toml colcon test-result --verbose

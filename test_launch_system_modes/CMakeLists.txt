@@ -24,8 +24,7 @@ if(BUILD_TESTING)
   add_launch_test(
     "${CMAKE_CURRENT_BINARY_DIR}/test/node_test.launch.py"
     TARGET "node_test"
-    TIMEOUT 30
-    ENV)
+    TIMEOUT 30)
 
   # Test launch actions, events, and event handlers with a system
   configure_file(
@@ -36,8 +35,13 @@ if(BUILD_TESTING)
   add_launch_test(
     "${CMAKE_CURRENT_BINARY_DIR}/test/system_test.launch.py"
     TARGET "system_test"
-    TIMEOUT 30
-    ENV)
+    TIMEOUT 30)
+
+  if(WIN32 OR APPLE)
+    # Keep these tests separate from each other and the system_modes launch tests.
+    set_property(TEST node_test APPEND PROPERTY ENVIRONMENT "ROS_DOMAIN_ID=108")
+    set_property(TEST system_test APPEND PROPERTY ENVIRONMENT "ROS_DOMAIN_ID=109")
+  endif()
 endif()
 
 ament_package()

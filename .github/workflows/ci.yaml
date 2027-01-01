@@ -35,6 +35,9 @@ jobs:
   build:
     needs: matrix
     name: build (ubuntu, ${{ matrix.ros_distribution }})
+    permissions:
+      contents: read
+      id-token: write
     timeout-minutes: 45
     runs-on: ubuntu-${{ matrix.ubuntu_version }}
     container: ubuntu:${{ matrix.ubuntu_version }}
@@ -49,6 +52,9 @@ jobs:
         # Rolling debs for Resolute are available from the testing repository.
         use-ros2-testing: ${{ matrix.ros_distribution == 'rolling' }}
     - uses: actions/checkout@v7.0.1
+      with:
+        # Codecov associates PR uploads with the head SHA.
+        ref: ${{ github.event.pull_request.head.sha || github.sha }}
     - uses: ros-tooling/action-ros-ci@0.4.8
       with:
         package-name: "launch_system_modes system_modes system_modes_examples system_modes_msgs test_launch_system_modes"
@@ -68,3 +74,6 @@ jobs:
     - uses: codecov/codecov-action@v7.2.0
       with:
         files: ros_ws/lcov/total_coverage.info
+        # Authenticate uploads from protected master. Fork PRs use tokenless uploads.
+        use_oidc: ${{ github.ref == 'refs/heads/master' }}
+        fail_ci_if_error: true

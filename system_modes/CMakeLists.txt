@@ -203,9 +203,9 @@ if(BUILD_TESTING)
     "request_order"                 # Requests and events in any order
     "manager_service_results")      # Service results and manager restart
 
-  # Windows does not use ament's isolated runner. Give each launch test
-  # a domain so a timed-out process cannot answer another test's services.
-  set(windows_test_domain 100)
+  # Reserve domains 100-107 for these tests on Windows and macOS.
+  # The test_launch_system_modes package uses 108 and 109.
+  set(native_test_domain 100)
   foreach(test_name ${launch_tests})
     file(TO_CMAKE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/test/launchtest/${test_name}.py" TEST_NODES)
     file(TO_CMAKE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/test/launchtest/${test_name}_modes.yaml" MODELFILE)
@@ -219,7 +219,7 @@ if(BUILD_TESTING)
     set(test_timeout 60)
     if(test_name STREQUAL "manager_service_results")
       set(test_timeout 90)
-      if(NOT WIN32)
+      if(NOT WIN32 AND NOT APPLE)
         # request_order also uses the robot hierarchy and publishes lifecycle events for it.
         set(test_runner RUNNER "${ament_cmake_ros_DIR}/run_test_isolated.py")
       endif()
@@ -230,10 +230,10 @@ if(BUILD_TESTING)
       TIMEOUT ${test_timeout}
       ${test_runner}
     )
-    if(WIN32)
+    if(WIN32 OR APPLE)
       set_property(TEST "${test_name}" APPEND PROPERTY
-        ENVIRONMENT "ROS_DOMAIN_ID=${windows_test_domain}")
-      math(EXPR windows_test_domain "${windows_test_domain} + 1")
+        ENVIRONMENT "ROS_DOMAIN_ID=${native_test_domain}")
+      math(EXPR native_test_domain "${native_test_domain} + 1")
     endif()
   endforeach()
 endif()

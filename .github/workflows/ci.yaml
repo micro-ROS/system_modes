@@ -57,6 +57,7 @@ jobs:
         ref: ${{ github.event.pull_request.head.sha || github.sha }}
     - uses: ros-tooling/action-ros-ci@0.4.8
       with:
+        ref: ${{ github.event.pull_request.head.sha || github.sha }}
         package-name: "launch_system_modes system_modes system_modes_examples system_modes_msgs test_launch_system_modes"
         target-ros2-distro: ${{ matrix.ros_distribution }}
         colcon-defaults: |

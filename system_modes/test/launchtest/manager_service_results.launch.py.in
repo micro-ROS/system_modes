@@ -74,13 +74,16 @@ class TestManagerServiceResults(unittest.TestCase):
     def call(self, service_type, name, request):
         client = self.driver.create_client(service_type, name)
         try:
-            self.assertTrue(client.wait_for_service(timeout_sec=5), name)
-            future = client.call_async(request)
-            self.executor.spin_until_future_complete(future, timeout_sec=8)
-            self.assertTrue(future.done(), name)
-            return future.result()
+            return self.call_service(client, request)
         finally:
             self.driver.destroy_client(client)
+
+    def call_service(self, client, request):
+        self.assertTrue(client.wait_for_service(timeout_sec=5), client.srv_name)
+        future = client.call_async(request)
+        self.executor.spin_until_future_complete(future, timeout_sec=8)
+        self.assertTrue(future.done(), client.srv_name)
+        return future.result()
 
     def change_state(self, transition):
         request = ChangeState.Request()
@@ -93,6 +96,21 @@ class TestManagerServiceResults(unittest.TestCase):
 
     def reported_mode(self, part):
         return self.call(GetMode, f'/{part}/get_mode', GetMode.Request()).current_mode
+
+    def wait_for_mode(self, part, expected_mode, seconds=8):
+        client = self.driver.create_client(GetMode, f'/{part}/get_mode')
+        request = GetMode.Request()
+        deadline = time.monotonic() + seconds
+        try:
+            while True:
+                mode = self.call_service(client, request).current_mode
+                if mode == expected_mode:
+                    return
+                if time.monotonic() >= deadline:
+                    self.fail(f'{part} reported mode {mode!r}, expected {expected_mode!r}')
+                self.executor.spin_once(timeout_sec=0.1)
+        finally:
+            self.driver.destroy_client(client)
 
     def wait_for(self, condition, seconds=8):
         end = time.monotonic() + seconds
@@ -123,12 +141,13 @@ class TestManagerServiceResults(unittest.TestCase):
             state = self.call(GetState, f'/{part}/get_state', GetState.Request()).current_state
             self.assertEqual(state.id, State.PRIMARY_STATE_INACTIVE, part)
         self.assertTrue(self.change_mode('robot', 'HEAVY'))
-        self.wait_for(lambda: self.reported_mode('robot') == 'HEAVY')
+        self.wait_for_mode('robot', 'HEAVY')
         self.assertFalse(self.change_state(Transition.TRANSITION_CONFIGURE))
         self.assertEqual(self.reported_mode('robot'), 'HEAVY')
 
         self.restart_manager(manager)
-        self.wait_for(lambda: self.reported_mode('robot') == 'HEAVY')
+        # Discovery after a process restart can delay the initial state and parameter reads.
+        self.wait_for_mode('robot', 'HEAVY', seconds=20)
         self.assertEqual(self.reported_mode('system'), 'AA')
         self.assertEqual(self.reported_mode('part0'), 'FOO')
         state = self.call(GetState, '/robot/get_state', GetState.Request()).current_state

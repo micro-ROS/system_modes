@@ -19,6 +19,10 @@ from system_modes_msgs.msg import ModeEvent
 from system_modes_msgs.srv import ChangeMode, GetMode
 
 
+NESTED_MODEL = '@MODE_FILE_NESTED@'
+ACTUATION_MODELS_DIR = Path('@ACTUATION_MODELS_DIR@')
+
+
 def generate_test_description():
     """Run the test with lifecycle nodes that outlive the manager."""
     return LaunchDescription([KeepAliveProc(), ReadyToTest()])
@@ -51,7 +55,7 @@ class TestManagerServiceResults(unittest.TestCase):
             self.executor.remove_node(part)
             part.destroy_node()
 
-    def start_manager(self, model_file='@MODE_FILE_NESTED@'):
+    def start_manager(self, model_file=NESTED_MODEL):
         executable = Path(get_package_prefix('system_modes')) / 'lib/system_modes/mode_manager'
         if os.name == 'nt':
             executable = executable.with_suffix('.exe')
@@ -122,10 +126,10 @@ class TestManagerServiceResults(unittest.TestCase):
             self.executor.spin_once(timeout_sec=0.05)
             time.sleep(0.05)
 
-    def restart_manager(self, manager):
+    def restart_manager(self, manager, system='robot', model_file=NESTED_MODEL):
         if os.name == 'nt':
             # Windows terminates the process without letting DDS withdraw its services.
-            old_manager = self.driver.create_client(GetMode, '/robot/get_mode')
+            old_manager = self.driver.create_client(GetMode, f'/{system}/get_mode')
             try:
                 self.assertTrue(old_manager.wait_for_service(timeout_sec=5))
                 self.stop_manager(manager)
@@ -134,7 +138,7 @@ class TestManagerServiceResults(unittest.TestCase):
                 self.driver.destroy_client(old_manager)
         else:
             self.stop_manager(manager)
-        self.start_manager()
+        self.start_manager(model_file)
 
     def test_confirmed_changes_and_manager_restart(self):
         """Recover a nested mode and reject unsuccessful downstream requests."""
@@ -184,9 +188,29 @@ class TestManagerServiceResults(unittest.TestCase):
         self.add_part('drive_base', max_speed=0.0, controller='none')
         self.add_part('left/manipulator', max_torque=0.0)
         self.add_part('right/manipulator', max_torque=0.0)
-        model = Path('@ACTUATION_MODELS_DIR@') / f'actuation_{drive_base_state}_modes.yaml'
-        self.start_manager(model)
+        model = ACTUATION_MODELS_DIR / f'actuation_{drive_base_state}_modes.yaml'
+        manager = self.start_manager(model)
         self.assertTrue(self.change_state(Transition.TRANSITION_CONFIGURE, 'actuation'))
+        return manager, model
+
+    def test_recovers_mode_when_inactive_part_returns_after_restart(self):
+        """Recover the mode only after the missing part becomes observable."""
+        manager, model = self.start_actuation('active')
+        self.assertTrue(self.change_state(Transition.TRANSITION_ACTIVATE, 'actuation'))
+        self.wait_for_mode('actuation', '__DEFAULT__')
+        self.assertEqual(self.reported_state('right/manipulator'), State.PRIMARY_STATE_INACTIVE)
+
+        self.destroy_part('right/manipulator')
+        self.restart_manager(manager, system='actuation', model_file=model)
+        self.wait_for_mode('drive_base', '__DEFAULT__', seconds=20)
+        self.assertEqual(self.reported_mode('actuation'), 'unknown')
+        self.assertEqual(self.reported_state('actuation'), State.PRIMARY_STATE_UNKNOWN)
+
+        self.add_part('right/manipulator', max_torque=0.0)
+        self.parts['right/manipulator'].trigger_configure()
+        self.assertEqual(self.reported_state('right/manipulator'), State.PRIMARY_STATE_INACTIVE)
+        self.wait_for_mode('actuation', '__DEFAULT__', seconds=20)
+        self.assertEqual(self.reported_state('actuation'), State.PRIMARY_STATE_ACTIVE)
 
     def test_change_mode_with_inactive_parts(self):
         """Switch to LEFT while leaving the right manipulator inactive."""
